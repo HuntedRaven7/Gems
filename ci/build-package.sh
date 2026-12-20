@@ -1,0 +1,112 @@
+#!/usr/bin/env bash
+# Build one pinned package for one Debian suite.
+# Runs inside a debian:${SUITE} container with the repository mounted at /repo.
+set -euo pipefail
+
+REPO="${REPO:-$PWD}"
+# shellcheck source=ci/config.sh
+source "${REPO}/ci/config.sh"
+# shellcheck source=ci/lib.sh
+source "${REPO}/ci/lib.sh"
+
+if (($# != 2)); then
+  echo "usage: build-package.sh PACKAGE SUITE" >&2
+  exit 2
+fi
+
+package="$1"
+suite="$2"
+
+export DEBFULLNAME="Gems Maintainers"
+export DEBEMAIL="gems@users.noreply.github.com"
+
+if [[ ! " ${GEMS_PACKAGES[*]} " == *" ${package} "* ]]; then
+  echo "gems: unknown package $package" >&2
+  exit 2
+fi
+if [[ ! " ${GEMS_SUITES[*]} " == *" ${suite} "* ]]; then
+  echo "gems: unknown suite $suite" >&2
+  exit 2
+fi
+
+export DEBIAN_FRONTEND=noninteractive
+gems_require apt-get
+
+apt-get update -qq
+apt-get install -y --no-install-recommends apt-utils
+
+# A previous stage may have built backports for this suite. Make them
+# installable before resolving Build-Depends for the package itself.
+backport_dir="${REPO}/.build/backports/${suite}"
+if [[ -d "$backport_dir" ]] && compgen -G "${backport_dir}/*.deb" >/dev/null; then
+  (cd "$backport_dir" && apt-ftparchive packages . > Packages && gzip -9c Packages > Packages.gz)
+  printf 'deb [trusted=yes] file:%s ./\n' "$backport_dir" \
+    > /etc/apt/sources.list.d/gems-backports.list
+  apt-get update -qq
+fi
+
+apt-get install -y --no-install-recommends \
+  apt-utils build-essential ca-certificates curl debhelper devscripts equivs fakeroot lintian
+gems_require apt-ftparchive dpkg-buildpackage mk-build-deps lintian tar
+
+work="${REPO}/.build/work/${suite}/${package}"
+src="${work}/src"
+outdir="${REPO}/.build/out/${suite}"
+rm -rf "$work"
+mkdir -p "$src" "$outdir"
+
+gems_fetch_github_archive "$package" "$src"
+gems_copy_debian "$package" "$src"
+chmod -R a+rX "$src/debian"
+
+# Renovate updates sources.env; keep the built package version in lockstep
+# without touching the committed packaging (voxtype's copy must stay verbatim).
+pin_version="$(gems_package_version "$package")"
+deb_version="${pin_version#v}-1"
+sed -i "1s/^[^ ]* ([^)]*)/${package} (${deb_version})/" "$src/debian/changelog"
+
+go_toolchain_file="${REPO}/packages/${package}/go-toolchain"
+if [[ -f "$go_toolchain_file" ]]; then
+  go_version="$(tr -d '[:space:]' < "$go_toolchain_file")"
+  go_tmp="$(mktemp -d)"
+  curl -fsSL --retry 3 --retry-delay 2 \
+    "https://go.dev/dl/go${go_version}.linux-amd64.tar.gz" -o "${go_tmp}/go.tar.gz"
+  rm -rf /usr/local/go
+  tar -xzf "${go_tmp}/go.tar.gz" -C /usr/local
+  rm -rf "$go_tmp"
+  export PATH="/usr/local/go/bin:${PATH}"
+fi
+
+toolchain_file="${REPO}/packages/${package}/rustup-toolchain"
+if [[ -f "$toolchain_file" ]]; then
+  apt-get install -y --no-install-recommends rustup
+  export CARGO_HOME=/usr/local/cargo
+  export RUSTUP_HOME=/usr/local/rustup
+  export PATH="${CARGO_HOME}/bin:${PATH}"
+  toolchain="$(tr -d '[:space:]' < "$toolchain_file")"
+  rustup toolchain install "$toolchain" --profile minimal
+  rustup default "$toolchain"
+fi
+
+mk-build-deps --install --remove --tool 'apt-get -y --no-install-recommends' \
+  "$src/debian/control"
+
+(
+  cd "$src"
+  dpkg-buildpackage -us -uc -b
+)
+
+mapfile -t built < <(find "${src}/.." -maxdepth 1 -type f -name '*.deb' \
+  ! -name '*build-deps*' -print)
+if ((${#built[@]} == 0)); then
+  echo "gems: $package built no .deb files" >&2
+  exit 1
+fi
+published=()
+for deb in "${built[@]}"; do
+  published+=("${outdir}/$(basename "$deb")")
+done
+mv "${built[@]}" "$outdir"/
+
+# Errors are fatal; warnings are reported but do not block publication.
+lintian --fail-on error "${published[@]}"

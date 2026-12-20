@@ -1,0 +1,6 @@
+.build/
+artifacts/
+public/
+equivs.*/
+*.deb
+repo-private.asc

@@ -1,0 +1,134 @@
+#!/usr/bin/env bash
+# Build one dependency backport for one target suite.
+# Runs inside a debian:${SUITE} container with the repository mounted at $REPO.
+set -euo pipefail
+
+REPO="${REPO:-$PWD}"
+# shellcheck source=ci/config.sh
+source "${REPO}/ci/config.sh"
+# shellcheck source=ci/lib.sh
+source "${REPO}/ci/lib.sh"
+
+if (($# != 2)); then
+  echo "usage: build-backport.sh NAME SUITE" >&2
+  exit 2
+fi
+
+name="$1"
+suite="$2"
+manifest="${REPO}/backports/manifest.json"
+
+export DEBFULLNAME="Gems Maintainers"
+export DEBEMAIL="gems@users.noreply.github.com"
+
+gems_require apt-get
+
+export DEBIAN_FRONTEND=noninteractive
+apt-get update -qq
+apt-get install -y --no-install-recommends apt-utils
+
+# Earlier stages in the same run may already have produced backports.
+backport_dir="${REPO}/.build/backports/${suite}"
+if [[ -d "$backport_dir" ]] && compgen -G "${backport_dir}/*.deb" >/dev/null; then
+  (cd "$backport_dir" && apt-ftparchive packages . > Packages && gzip -9c Packages > Packages.gz)
+  printf 'deb [trusted=yes] file:%s ./\n' "$backport_dir" \
+    > /etc/apt/sources.list.d/gems-backports.list
+  apt-get update -qq
+fi
+
+apt-get install -y --no-install-recommends \
+  apt-utils build-essential ca-certificates curl debhelper devscripts dpkg-dev \
+  equivs fakeroot jq lintian pkg-config
+gems_require apt-ftparchive dpkg-buildpackage mk-build-deps dch jq curl tar
+
+entry="$(jq -c --arg name "$name" '.[] | select(.name == $name)' "$manifest")"
+if [[ -z "$entry" ]]; then
+  echo "gems: unknown backport $name" >&2
+  exit 2
+fi
+if ! jq -e --arg suite "$suite" '.targets | index($suite) != null' <<<"$entry" >/dev/null; then
+  echo "gems: backport $name is not targeted at $suite" >&2
+  exit 2
+fi
+
+mode="$(jq -r '.mode' <<<"$entry")"
+work="${REPO}/.build/backport-work/${suite}/${name}"
+src="${work}/src"
+outdir="${REPO}/.build/backports/${suite}"
+rm -rf "$work"
+mkdir -p "$src" "$outdir"
+
+case "$mode" in
+  debian-source)
+    donor="$(jq -r '.donor' <<<"$entry")"
+    source="$(jq -r '.source' <<<"$entry")"
+    printf 'deb-src http://deb.debian.org/debian %s main\n' "$donor" \
+      > /etc/apt/sources.list.d/gems-donor.list
+    apt-get update -qq
+
+    version="$(
+      curl -fsSL --retry 3 --retry-delay 2 "https://sources.debian.org/api/src/${source}/" \
+        | jq -r --arg donor "$donor" \
+            '[.versions[] | select(.suites[]? == $donor) | .version] | first // empty'
+    )"
+    if [[ -z "$version" ]]; then
+      echo "gems: no donor version for $source in $donor" >&2
+      exit 1
+    fi
+
+    (cd "$work" && apt-get source "${source}=${version}")
+    extracted="$(find "$work" -mindepth 1 -maxdepth 1 -type d -name "${source}-*" | head -n1)"
+    if [[ -z "$extracted" ]]; then
+      echo "gems: could not find extracted source for $source" >&2
+      exit 1
+    fi
+    src="$extracted"
+    (
+      cd "$src"
+      dch -b -v "${version}+gems1" --force-distribution -D unstable \
+        "Rebuild for the Gems repository (${suite})."
+    )
+    ;;
+  upstream)
+    repo="$(jq -r '.repo' <<<"$entry")"
+    version_var="$(jq -r '.version_var' <<<"$entry")"
+    version="${!version_var:-}"
+    if [[ -z "$version" ]]; then
+      echo "gems: no version pin in $version_var" >&2
+      exit 1
+    fi
+    tarball="$(mktemp --suffix=.tar.gz)"
+    trap 'rm -f "$tarball"' EXIT
+    curl -fsSL --retry 3 --retry-delay 2 \
+      "https://github.com/${repo}/archive/refs/tags/${version}.tar.gz" \
+      -o "$tarball"
+    tar -xzf "$tarball" --strip-components=1 -C "$src"
+    gems_copy_debian "$name" "$src"
+    ;;
+  *)
+    echo "gems: unknown backport mode $mode" >&2
+    exit 2
+    ;;
+esac
+
+mk-build-deps --install --remove --tool 'apt-get -y --no-install-recommends' \
+  "$src/debian/control"
+
+(
+  cd "$src"
+  dpkg-buildpackage -us -uc -b
+)
+
+mapfile -t built < <(find "${src}/.." -maxdepth 1 -type f -name '*.deb' \
+  ! -name '*build-deps*' -print)
+if ((${#built[@]} == 0)); then
+  echo "gems: backport $name built no .deb files" >&2
+  exit 1
+fi
+published=()
+for deb in "${built[@]}"; do
+  published+=("${outdir}/$(basename "$deb")")
+done
+mv "${built[@]}" "$outdir"/
+
+lintian --fail-on error "${published[@]}"

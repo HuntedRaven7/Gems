@@ -1,0 +1,28 @@
+{
+  $schema: "https://docs.renovatebot.com/renovate-schema.json",
+  extends: ["config:recommended"],
+  customManagers: [
+    {
+      customType: "regex",
+      managerFilePatterns: ["/(^|/)sources\\.env$/"],
+      matchStrings: [
+        "^[A-Z0-9_]+_VERSION=(?<currentValue>[^\\s#]+)\\s+# renovate: datasource=(?<datasource>[^\\s]+) depName=(?<depName>[^\\s]+)$",
+      ],
+      extractVersionTemplate: "^v?(?<version>.*)$",
+    },
+  ],
+  packageRules: [
+    {
+      matchManagers: ["custom.regex"],
+      groupName: "upstream releases",
+      labels: ["upstream"],
+    },
+    {
+      matchManagers: ["github-actions"],
+      groupName: "GitHub Actions",
+      labels: ["ci"],
+    },
+  ],
+  labels: ["dependencies"],
+  schedule: ["before 6am on monday"],
+}

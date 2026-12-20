@@ -1,0 +1,128 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate repository metadata
+        run: bash ci/validate.sh
+
+  matrix:
+    needs: validate
+    runs-on: ubuntu-latest
+    outputs:
+      packages: ${{ steps.matrix.outputs.packages }}
+      backports: ${{ steps.matrix.outputs.backports }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build matrices
+        id: matrix
+        run: |
+          packages="$(bash -c 'source ci/config.sh; printf "%s\n" "${GEMS_PACKAGES[@]}"' \
+            | jq -R -s 'split("\n")[:-1]')"
+          echo "packages=$(jq -c '[.[] as $p | ["stable", "testing", "sid"][] | {package: $p, suite: .}]' <<<"$packages")" >> "$GITHUB_OUTPUT"
+          echo "backports=$(jq -c '[.[] | .name as $name | .targets[] | {name: $name, suite: .}]' backports/manifest.json)" >> "$GITHUB_OUTPUT"
+
+  backport:
+    needs: matrix
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.matrix.outputs.backports) }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build backport ${{ matrix.name }} for ${{ matrix.suite }}
+        env:
+          SUITE: ${{ matrix.suite }}
+          NAME: ${{ matrix.name }}
+        run: |
+          docker run --rm -v "$PWD:/repo" -w /repo -e REPO=/repo \
+            "debian:${SUITE}" bash ci/build-backport.sh "$NAME" "$SUITE"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: backports-${{ matrix.suite }}-${{ matrix.name }}
+          path: .build/backports/${{ matrix.suite }}/*.deb
+          if-no-files-found: error
+
+  package:
+    needs: [validate, backport]
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.matrix.outputs.packages) }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download backports for ${{ matrix.suite }}
+        uses: actions/download-artifact@v4
+        with:
+          pattern: backports-${{ matrix.suite }}-*
+          path: .build/backports/${{ matrix.suite }}
+          merge-multiple: true
+      - name: Build ${{ matrix.package }} for ${{ matrix.suite }}
+        env:
+          SUITE: ${{ matrix.suite }}
+          PACKAGE: ${{ matrix.package }}
+        run: |
+          docker run --rm -v "$PWD:/repo" -w /repo -e REPO=/repo \
+            "debian:${SUITE}" bash ci/build-package.sh "$PACKAGE" "$SUITE"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: packages-${{ matrix.suite }}-${{ matrix.package }}
+          path: .build/out/${{ matrix.suite }}/*.deb
+          if-no-files-found: error
+
+  publish:
+    if: github.event_name != 'pull_request'
+    needs: package
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download stable artifacts
+        uses: actions/download-artifact@v4
+        with:
+          pattern: '*-stable-*'
+          path: artifacts/stable
+          merge-multiple: true
+      - name: Download testing artifacts
+        uses: actions/download-artifact@v4
+        with:
+          pattern: '*-testing-*'
+          path: artifacts/testing
+          merge-multiple: true
+      - name: Download sid artifacts
+        uses: actions/download-artifact@v4
+        with:
+          pattern: '*-sid-*'
+          path: artifacts/sid
+          merge-multiple: true
+      - name: Generate and sign APT repository
+        env:
+          GEMS_GPG_KEY: ${{ secrets.GPG_KEY_DATA }}
+          GEMS_GPG_KEY_ID: ${{ vars.GPG_KEY_ID }}
+          GEMS_GPG_PASSPHRASE: ${{ secrets.GPG_KEY_PASSPHRASE }}
+        run: bash ci/publish.sh artifacts public
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: public
+      - name: Deploy to GitHub Pages
+        id: deploy
+        uses: actions/deploy-pages@v4
