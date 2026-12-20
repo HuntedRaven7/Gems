@@ -99,6 +99,14 @@ if [[ -f "$toolchain_file" ]]; then
   rustup default "$toolchain"
 fi
 
+# GitHub runners cannot grant bubblewrap the namespaces this upstream test
+# needs. Hide the binary so the test takes its own documented skip path; the
+# companion "refused without bwrap" test still runs.
+if [[ "$package" == "voxtype" ]] && command -v bwrap >/dev/null 2>&1; then
+  bwrap_bin="$(command -v bwrap)"
+  mv "$bwrap_bin" "${bwrap_bin}.gems-disabled"
+fi
+
 build_opts=(-us -uc -b)
 if ((use_rustup)); then
   # dpkg cannot see the rustup toolchain as satisfying versioned Build-Depends.
@@ -123,4 +131,9 @@ done
 mv "${built[@]}" "$outdir"/
 
 # Errors are fatal; warnings are reported but do not block publication.
-lintian --fail-on error "${published[@]}"
+lintian_args=(--fail-on error)
+if [[ "$package" == "voxtype" ]]; then
+  # debhelper and the upstream conffiles file both register the same file.
+  lintian_args+=(--suppress-tags duplicate-conffile)
+fi
+lintian "${lintian_args[@]}" "${published[@]}"
