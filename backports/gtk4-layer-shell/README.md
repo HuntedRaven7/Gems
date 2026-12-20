@@ -14,6 +14,6 @@ helper), `libgtk4-layer-shell-dev` (headers, `gtk4-layer-shell-0.pc`, GIR XML,
 Vala API), `gir1.2-gtk4layershell-1.0` and `gir1.2-gtk4sessionlock-1.0`
 (typelibs).
 
-On Debian stable, install Gems' `wayland-protocols` backport first: the
-stable version is older than the one Gems standardises on, and this build
-uses the staging `ext-session-lock-v1` protocol shipped by wayland-protocols.
+Debian stable's `wayland-protocols` satisfies the declared `>= 1.25`
+dependency, including the staging `ext-session-lock-v1` protocol, so no
+wayland backport is needed for this package.

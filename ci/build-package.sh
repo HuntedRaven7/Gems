@@ -42,7 +42,7 @@ if [[ -d "$backport_dir" ]] && compgen -G "${backport_dir}/*.deb" >/dev/null; th
   (cd "$backport_dir" && apt-ftparchive packages . > Packages && gzip -9c Packages > Packages.gz)
   printf 'deb [trusted=yes] file:%s ./\n' "$backport_dir" \
     > /etc/apt/sources.list.d/gems-backports.list
-  printf 'Package: *\nPin: origin ""\nPin-Priority: 100\n' \
+  printf 'Package: *\nPin: origin ""\nPin-Priority: 990\n' \
     > /etc/apt/preferences.d/gems-backports
   apt-get update -qq
 fi
@@ -67,6 +67,8 @@ pin_version="$(gems_package_version "$package")"
 deb_version="${pin_version#v}-1"
 sed -i "1s/^[^ ]* ([^)]*)/${package} (${deb_version})/" "$src/debian/changelog"
 
+use_rustup=0
+
 go_toolchain_file="${REPO}/packages/${package}/go-toolchain"
 if [[ -f "$go_toolchain_file" ]]; then
   go_version="$(tr -d '[:space:]' < "$go_toolchain_file")"
@@ -79,8 +81,15 @@ if [[ -f "$go_toolchain_file" ]]; then
   export PATH="/usr/local/go/bin:${PATH}"
 fi
 
+mapfile -t build_deps < <(
+  gems_build_depends "$src/debian/control" | grep -v -E '^(cargo|rustc)( |$)' || true
+)
+apt-get install -y --no-install-recommends "${build_deps[@]}"
+
+# Install rustup after apt: Debian's cargo/rustc packages would remove it.
 toolchain_file="${REPO}/packages/${package}/rustup-toolchain"
 if [[ -f "$toolchain_file" ]]; then
+  use_rustup=1
   apt-get install -y --no-install-recommends rustup
   export CARGO_HOME=/usr/local/cargo
   export RUSTUP_HOME=/usr/local/rustup
@@ -90,12 +99,15 @@ if [[ -f "$toolchain_file" ]]; then
   rustup default "$toolchain"
 fi
 
-mapfile -t build_deps < <(gems_build_depends "$src/debian/control")
-apt-get install -y --no-install-recommends "${build_deps[@]}"
+build_opts=(-us -uc -b)
+if ((use_rustup)); then
+  # dpkg cannot see the rustup toolchain as satisfying versioned Build-Depends.
+  build_opts+=(-d)
+fi
 
 (
   cd "$src"
-  dpkg-buildpackage -us -uc -b
+  dpkg-buildpackage "${build_opts[@]}"
 )
 
 mapfile -t built < <(find "${src}/.." -maxdepth 1 -type f -name '*.deb' \

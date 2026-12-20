@@ -16,3 +16,5 @@ override_dh_auto_install:
 	$(MAKE) RELEASE=1 PREFIX=/usr LIBEXECDIR=/usr/libexec \
 		PACKAGESYSTEM=dpkg \
 		DESTDIR=$(CURDIR)/debian/bootupd install-all
+	sed -i '1s|#!/usr/bin/bash|#!/bin/bash|' \
+		$(CURDIR)/debian/bootupd/usr/lib/bootupd/packagesystem/query-file-owner

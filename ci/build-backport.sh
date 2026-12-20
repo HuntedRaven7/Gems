@@ -34,7 +34,7 @@ if [[ -d "$backport_dir" ]] && compgen -G "${backport_dir}/*.deb" >/dev/null; th
   (cd "$backport_dir" && apt-ftparchive packages . > Packages && gzip -9c Packages > Packages.gz)
   printf 'deb [trusted=yes] file:%s ./\n' "$backport_dir" \
     > /etc/apt/sources.list.d/gems-backports.list
-  printf 'Package: *\nPin: origin ""\nPin-Priority: 100\n' \
+  printf 'Package: *\nPin: origin ""\nPin-Priority: 990\n' \
     > /etc/apt/preferences.d/gems-backports
   apt-get update -qq
 fi

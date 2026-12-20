@@ -12,8 +12,6 @@ A signed APT repository of prebuilt Debian packages for packages that are useful
 | --- | --- | --- |
 | `bootc` | <https://github.com/bootc-dev/bootc> | Debian packaging maintained here; upstream has no `debian/` |
 | `voxtype` | <https://github.com/peteonrails/voxtype> | Upstream `packaging/debian/` is vendored verbatim at the pinned tag |
-| `quickshell` | <https://github.com/quickshell-mirror/quickshell> | Builds upstream release tags |
-| `umbriel` | <https://github.com/noctalia-dev/umbriel> | Builds upstream release tags |
 | `uupd` | <https://github.com/ublue-os/uupd> | From the same upstream used by the referenced Arch repo |
 | `bootupd` | <https://github.com/coreos/bootupd> | Bootloader updater for bootc images |
 
@@ -37,12 +35,12 @@ renovate.json5           Renovate configuration
 
 1. `ci/validate.sh` checks pins, metadata, scripts, and the backport manifest.
 2. Backports are rebuilt in `debian:<suite>` containers, oldest dependency first as listed in `backports/manifest.json`.
-3. Every package is built for every suite in a fresh container with `mk-build-deps` and `dpkg-buildpackage -us -uc -b`. Upstream test suites run through `dh_auto_test`; lintian errors fail the build, warnings are reported.
+3. Every package is built for every suite in a fresh container by installing its declared Build-Depends and running `dpkg-buildpackage -us -uc -b`. Upstream test suites run through `dh_auto_test`; lintian errors fail the build, warnings are reported.
 4. On `main`, all artifacts are assembled into a signed APT repository and deployed to GitHub Pages.
 
 Rust packages use a pinned `rustup` toolchain from `packages/<name>/rustup-toolchain` when present. This avoids rebuilding the whole Rust toolchain as a Debian backport for stable.
 
-Current stable-only source backports are `wayland`, `wayland-protocols`, `libxkbcommon`, `libdrm`, `libdisplay-info`, `libinput`, `pixman`, `wlroots`, `cpptrace`, `ostree`, and `composefs`. `gtk4-layer-shell` is packaged from upstream for all three suites because Debian does not ship it.
+Current stable-only source backports are `gpgme1.0`, `ostree`, and `composefs`. `gtk4-layer-shell` is packaged from upstream for all three suites because Debian does not ship it.
 
 ## Upstream drift
 
