@@ -61,7 +61,7 @@ jobs:
           if-no-files-found: error
 
   package:
-    needs: [validate, backport]
+    needs: [validate, matrix, backport]
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
