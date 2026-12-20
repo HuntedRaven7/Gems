@@ -1,0 +1,22 @@
+#!/usr/bin/make -f
+
+export DEB_BUILD_MAINT_OPTIONS = hardening=+all
+
+%:
+	dh $@
+
+# dh_auto_configure already sets --prefix=/usr and a multiarch libdir.
+override_dh_auto_configure:
+	dh_auto_configure -- \
+		-Dexamples=false \
+		-Ddocs=false \
+		-Dtests=false \
+		-Dsmoke-tests=false \
+		-Dintrospection=true \
+		-Dvapi=true
+
+# With -Dtests=false upstream registers a deliberately failing test that
+# only tells the user to reconfigure with -Dtests=true. It is not a test of
+# the built library, so there is nothing to run here.
+override_dh_auto_test:
+	:

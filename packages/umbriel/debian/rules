@@ -1,0 +1,35 @@
+#!/usr/bin/make -f
+
+include /usr/share/dpkg/architecture.mk
+
+export DEB_BUILD_MAINT_OPTIONS = hardening=+all
+
+BUILDDIR := obj-$(DEB_HOST_GNU_TYPE)
+
+%:
+	dh $@ --buildsystem=meson
+
+# Upstream PACKAGING.md: use the final /usr prefix (supplied by dh), build a
+# release tree so the default "tests=auto" defines no test/harness targets,
+# and keep the optional jemalloc/lcms2 integrations enabled.
+override_dh_auto_configure:
+	dh_auto_configure -- \
+		--buildtype=release \
+		-Dtests=disabled \
+		-Djemalloc=enabled \
+		-Dlcms2=enabled \
+		-Dinit=all
+
+# Meson does not install completions; PACKAGING.md asks packagers to generate
+# them from the built binary and install them in the standard locations.
+override_dh_auto_install:
+	dh_auto_install
+	install -d debian/umbriel/usr/share/bash-completion/completions \
+		debian/umbriel/usr/share/zsh/site-functions \
+		debian/umbriel/usr/share/fish/vendor_completions.d
+	$(BUILDDIR)/umbriel completions bash > debian/umbriel/usr/share/bash-completion/completions/umbriel
+	$(BUILDDIR)/umbriel completions zsh > debian/umbriel/usr/share/zsh/site-functions/_umbriel
+	$(BUILDDIR)/umbriel completions fish > debian/umbriel/usr/share/fish/vendor_completions.d/umbriel.fish
+
+# Tests are explicitly disabled in the release configuration above.
+override_dh_auto_test:

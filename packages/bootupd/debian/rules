@@ -1,0 +1,18 @@
+#!/usr/bin/make -f
+
+%:
+	dh $@
+
+override_dh_auto_clean:
+	rm -rf target
+
+override_dh_auto_build:
+	cargo build --release --locked
+
+override_dh_auto_test:
+	cargo test --release --locked
+
+override_dh_auto_install:
+	$(MAKE) RELEASE=1 PREFIX=/usr LIBEXECDIR=/usr/libexec \
+		PACKAGESYSTEM=dpkg \
+		DESTDIR=$(CURDIR)/debian/bootupd install-all

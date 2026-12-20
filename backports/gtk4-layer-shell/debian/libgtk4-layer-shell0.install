@@ -1,0 +1,2 @@
+usr/lib/*/libgtk4-layer-shell.so.*
+usr/lib/*/liblayer-shell-preload.so

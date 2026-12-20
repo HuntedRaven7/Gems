@@ -1,0 +1,8 @@
+usr/include/gtk4-layer-shell/gtk4-layer-shell.h
+usr/include/gtk4-layer-shell/gtk4-session-lock.h
+usr/lib/*/libgtk4-layer-shell.so
+usr/lib/*/pkgconfig/gtk4-layer-shell-0.pc
+usr/share/gir-1.0/Gtk4LayerShell-1.0.gir
+usr/share/gir-1.0/Gtk4SessionLock-1.0.gir
+usr/share/vala/vapi/gtk4-layer-shell-0.vapi
+usr/share/vala/vapi/gtk4-layer-shell-0.deps

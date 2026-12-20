@@ -1,0 +1,86 @@
+[
+  {
+    "name": "wayland",
+    "mode": "debian-source",
+    "donor": "sid",
+    "source": "wayland",
+    "targets": ["stable"]
+  },
+  {
+    "name": "wayland-protocols",
+    "mode": "debian-source",
+    "donor": "sid",
+    "source": "wayland-protocols",
+    "targets": ["stable"]
+  },
+  {
+    "name": "libxkbcommon",
+    "mode": "debian-source",
+    "donor": "sid",
+    "source": "libxkbcommon",
+    "targets": ["stable"]
+  },
+  {
+    "name": "libdrm",
+    "mode": "debian-source",
+    "donor": "sid",
+    "source": "libdrm",
+    "targets": ["stable"]
+  },
+  {
+    "name": "libdisplay-info",
+    "mode": "debian-source",
+    "donor": "sid",
+    "source": "libdisplay-info",
+    "targets": ["stable"]
+  },
+  {
+    "name": "libinput",
+    "mode": "debian-source",
+    "donor": "sid",
+    "source": "libinput",
+    "targets": ["stable"]
+  },
+  {
+    "name": "pixman",
+    "mode": "debian-source",
+    "donor": "sid",
+    "source": "pixman",
+    "targets": ["stable"]
+  },
+  {
+    "name": "wlroots",
+    "mode": "debian-source",
+    "donor": "sid",
+    "source": "wlroots",
+    "targets": ["stable"]
+  },
+  {
+    "name": "ostree",
+    "mode": "debian-source",
+    "donor": "sid",
+    "source": "ostree",
+    "targets": ["stable"]
+  },
+  {
+    "name": "composefs",
+    "mode": "debian-source",
+    "donor": "sid",
+    "source": "composefs",
+    "targets": ["stable"]
+  },
+  {
+    "name": "cpptrace",
+    "mode": "debian-source",
+    "donor": "sid",
+    "source": "cpptrace",
+    "targets": ["stable"]
+  },
+  {
+    "name": "gtk4-layer-shell",
+    "mode": "upstream",
+    "repo": "wmww/gtk4-layer-shell",
+    "version_var": "GTK4_LAYER_SHELL_VERSION",
+    "targets": ["stable", "testing", "sid"]
+  }
+]
