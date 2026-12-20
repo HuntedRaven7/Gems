@@ -53,6 +53,7 @@
     "mode": "debian-source",
     "donor": "sid",
     "source": "wlroots",
+    "cflags_append": "-Wno-error=switch",
     "targets": ["stable"]
   },
   {

@@ -53,6 +53,11 @@ if ! jq -e --arg suite "$suite" '.targets | index($suite) != null' <<<"$entry" >
 fi
 
 mode="$(jq -r '.mode' <<<"$entry")"
+cflags_append="$(jq -r '.cflags_append // ""' <<<"$entry")"
+if [[ -n "$cflags_append" ]]; then
+  export DEB_CFLAGS_APPEND="${DEB_CFLAGS_APPEND:-} $cflags_append"
+fi
+use_mk_build_deps=1
 work="${REPO}/.build/backport-work/${suite}/${name}"
 src="${work}/src"
 outdir="${REPO}/.build/backports/${suite}"
@@ -63,8 +68,10 @@ case "$mode" in
   debian-source)
     donor="$(jq -r '.donor' <<<"$entry")"
     source="$(jq -r '.source' <<<"$entry")"
-    printf 'deb-src http://deb.debian.org/debian %s main\n' "$donor" \
-      > /etc/apt/sources.list.d/gems-donor.list
+    {
+      printf 'deb http://deb.debian.org/debian %s main\n' "$donor"
+      printf 'deb-src http://deb.debian.org/debian %s main\n' "$donor"
+    } > /etc/apt/sources.list.d/gems-donor.list
     apt-get update -qq
 
     version="$(
@@ -89,6 +96,8 @@ case "$mode" in
       dch -b -v "${version}+gems1" --force-distribution -D unstable \
         "Rebuild for the Gems repository (${suite})."
     )
+    apt-get build-dep -y --no-install-recommends "${source}=${version}"
+    use_mk_build_deps=0
     ;;
   upstream)
     repo="$(jq -r '.repo' <<<"$entry")"
@@ -113,8 +122,10 @@ case "$mode" in
     ;;
 esac
 
-mk-build-deps --install --remove --tool 'apt-get -y --no-install-recommends' \
-  "$src/debian/control"
+if ((use_mk_build_deps)); then
+  mk-build-deps --install --tool 'apt-get -y --no-install-recommends' \
+    "$src/debian/control"
+fi
 
 (
   cd "$src"

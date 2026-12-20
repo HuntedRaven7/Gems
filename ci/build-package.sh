@@ -88,7 +88,7 @@ if [[ -f "$toolchain_file" ]]; then
   rustup default "$toolchain"
 fi
 
-mk-build-deps --install --remove --tool 'apt-get -y --no-install-recommends' \
+mk-build-deps --install --tool 'apt-get -y --no-install-recommends' \
   "$src/debian/control"
 
 (

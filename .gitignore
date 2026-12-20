@@ -2,5 +2,6 @@
 artifacts/
 public/
 equivs.*/
+*-build-deps_*
 *.deb
 repo-private.asc
