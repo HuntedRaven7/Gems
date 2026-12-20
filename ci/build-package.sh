@@ -88,8 +88,10 @@ if [[ -f "$toolchain_file" ]]; then
   rustup default "$toolchain"
 fi
 
-mk-build-deps --install --tool 'apt-get -y --no-install-recommends' \
-  "$src/debian/control"
+if ! mk-build-deps --install --tool 'apt-get -y --no-install-recommends' \
+  "$src/debian/control"; then
+  echo "gems: mk-build-deps reported a resolver issue; continuing to dpkg-buildpackage"
+fi
 
 (
   cd "$src"

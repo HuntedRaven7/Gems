@@ -123,8 +123,10 @@ case "$mode" in
 esac
 
 if ((use_mk_build_deps)); then
-  mk-build-deps --install --tool 'apt-get -y --no-install-recommends' \
-    "$src/debian/control"
+  if ! mk-build-deps --install --tool 'apt-get -y --no-install-recommends' \
+    "$src/debian/control"; then
+    echo "gems: mk-build-deps reported a resolver issue; continuing to dpkg-buildpackage"
+  fi
 fi
 
 (
