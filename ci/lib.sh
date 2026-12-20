@@ -67,6 +67,10 @@ gems_fetch_github_archive() {
 gems_copy_debian() {
   local package="$1" src="$2"
   local debian_dir="${GEMS_ROOT}/packages/${package}/debian"
+  local backport_dir="${GEMS_ROOT}/backports/${package}/debian"
+  if [[ -d "$backport_dir" ]]; then
+    debian_dir="$backport_dir"
+  fi
   if [[ ! -d "$debian_dir" ]]; then
     echo "gems: missing packaging directory $debian_dir" >&2
     return 1

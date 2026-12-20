@@ -9,7 +9,7 @@ Build-Depends: debhelper-compat (= 13),
                libgtk-4-dev,
                libwayland-dev (>= 1.10.0),
                wayland-protocols (>= 1.25),
-               wayland-bin,
+               libwayland-bin,
                gobject-introspection,
                valac
 Standards-Version: 4.6.2

@@ -22,6 +22,7 @@ export DEBFULLNAME="Gems Maintainers"
 export DEBEMAIL="gems@users.noreply.github.com"
 
 gems_require apt-get
+gems_load_sources
 
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -qq
@@ -104,6 +105,7 @@ case "$mode" in
       -o "$tarball"
     tar -xzf "$tarball" --strip-components=1 -C "$src"
     gems_copy_debian "$name" "$src"
+    chmod -R a+rX "$src/debian"
     ;;
   *)
     echo "gems: unknown backport mode $mode" >&2

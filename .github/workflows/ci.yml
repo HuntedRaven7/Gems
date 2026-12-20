@@ -22,7 +22,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       packages: ${{ steps.matrix.outputs.packages }}
-      backports: ${{ steps.matrix.outputs.backports }}
+      suites: ${{ steps.matrix.outputs.suites }}
     steps:
       - uses: actions/checkout@v4
       - name: Build matrices
@@ -31,7 +31,9 @@ jobs:
           packages="$(bash -c 'source ci/config.sh; printf "%s\n" "${GEMS_PACKAGES[@]}"' \
             | jq -R -s 'split("\n")[:-1]')"
           echo "packages=$(jq -c '[.[] as $p | ["stable", "testing", "sid"][] | {package: $p, suite: .}]' <<<"$packages")" >> "$GITHUB_OUTPUT"
-          echo "backports=$(jq -c '[.[] | .name as $name | .targets[] | {name: $name, suite: .}]' backports/manifest.json)" >> "$GITHUB_OUTPUT"
+          suites="$(bash -c 'source ci/config.sh; printf "%s\n" "${GEMS_SUITES[@]}"' \
+            | jq -R -s 'split("\n")[:-1]')"
+          echo "suites=$(jq -c '.' <<<"$suites")" >> "$GITHUB_OUTPUT"
 
   backport:
     needs: matrix
@@ -39,19 +41,22 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include: ${{ fromJSON(needs.matrix.outputs.backports) }}
+        suite: ${{ fromJSON(needs.matrix.outputs.suites) }}
     steps:
       - uses: actions/checkout@v4
-      - name: Build backport ${{ matrix.name }} for ${{ matrix.suite }}
+      - name: Build backports for ${{ matrix.suite }} in manifest order
         env:
           SUITE: ${{ matrix.suite }}
-          NAME: ${{ matrix.name }}
         run: |
-          docker run --rm -v "$PWD:/repo" -w /repo -e REPO=/repo \
-            "debian:${SUITE}" bash ci/build-backport.sh "$NAME" "$SUITE"
+          set -e
+          while IFS= read -r name; do
+            docker run --rm -v "$PWD:/repo" -w /repo -e REPO=/repo \
+              "debian:${SUITE}" bash ci/build-backport.sh "$name" "$SUITE"
+          done < <(jq -r --arg suite "$SUITE" \
+            '.[] | select(.targets | index($suite) != null) | .name' backports/manifest.json)
       - uses: actions/upload-artifact@v4
         with:
-          name: backports-${{ matrix.suite }}-${{ matrix.name }}
+          name: backports-${{ matrix.suite }}
           path: .build/backports/${{ matrix.suite }}/*.deb
           if-no-files-found: error
 
@@ -67,9 +72,8 @@ jobs:
       - name: Download backports for ${{ matrix.suite }}
         uses: actions/download-artifact@v4
         with:
-          pattern: backports-${{ matrix.suite }}-*
+          name: backports-${{ matrix.suite }}
           path: .build/backports/${{ matrix.suite }}
-          merge-multiple: true
       - name: Build ${{ matrix.package }} for ${{ matrix.suite }}
         env:
           SUITE: ${{ matrix.suite }}
@@ -99,19 +103,19 @@ jobs:
       - name: Download stable artifacts
         uses: actions/download-artifact@v4
         with:
-          pattern: '*-stable-*'
+          pattern: '*stable*'
           path: artifacts/stable
           merge-multiple: true
       - name: Download testing artifacts
         uses: actions/download-artifact@v4
         with:
-          pattern: '*-testing-*'
+          pattern: '*testing*'
           path: artifacts/testing
           merge-multiple: true
       - name: Download sid artifacts
         uses: actions/download-artifact@v4
         with:
-          pattern: '*-sid-*'
+          pattern: '*sid*'
           path: artifacts/sid
           merge-multiple: true
       - name: Generate and sign APT repository
