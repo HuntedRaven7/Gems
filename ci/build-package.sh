@@ -46,8 +46,8 @@ if [[ -d "$backport_dir" ]] && compgen -G "${backport_dir}/*.deb" >/dev/null; th
 fi
 
 apt-get install -y --no-install-recommends \
-  apt-utils build-essential ca-certificates curl debhelper devscripts equivs fakeroot lintian
-gems_require apt-ftparchive dpkg-buildpackage mk-build-deps lintian tar
+  apt-utils build-essential ca-certificates curl debhelper devscripts fakeroot lintian
+gems_require apt-ftparchive dpkg-buildpackage lintian tar
 
 work="${REPO}/.build/work/${suite}/${package}"
 src="${work}/src"
@@ -88,10 +88,8 @@ if [[ -f "$toolchain_file" ]]; then
   rustup default "$toolchain"
 fi
 
-if ! mk-build-deps --install --tool 'apt-get -y --no-install-recommends' \
-  "$src/debian/control"; then
-  echo "gems: mk-build-deps reported a resolver issue; continuing to dpkg-buildpackage"
-fi
+mapfile -t build_deps < <(gems_build_depends "$src/debian/control")
+apt-get install -y --no-install-recommends "${build_deps[@]}"
 
 (
   cd "$src"

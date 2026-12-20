@@ -39,8 +39,8 @@ fi
 
 apt-get install -y --no-install-recommends \
   apt-utils build-essential ca-certificates curl debhelper devscripts dpkg-dev \
-  equivs fakeroot jq lintian pkg-config
-gems_require apt-ftparchive dpkg-buildpackage mk-build-deps dch jq curl tar
+  fakeroot jq lintian pkg-config
+gems_require apt-ftparchive dpkg-buildpackage dch jq curl tar
 
 entry="$(jq -c --arg name "$name" '.[] | select(.name == $name)' "$manifest")"
 if [[ -z "$entry" ]]; then
@@ -57,7 +57,6 @@ cflags_append="$(jq -r '.cflags_append // ""' <<<"$entry")"
 if [[ -n "$cflags_append" ]]; then
   export DEB_CFLAGS_APPEND="${DEB_CFLAGS_APPEND:-} $cflags_append"
 fi
-use_mk_build_deps=1
 work="${REPO}/.build/backport-work/${suite}/${name}"
 src="${work}/src"
 outdir="${REPO}/.build/backports/${suite}"
@@ -97,7 +96,6 @@ case "$mode" in
         "Rebuild for the Gems repository (${suite})."
     )
     apt-get build-dep -y --no-install-recommends "${source}=${version}"
-    use_mk_build_deps=0
     ;;
   upstream)
     repo="$(jq -r '.repo' <<<"$entry")"
@@ -115,19 +113,14 @@ case "$mode" in
     tar -xzf "$tarball" --strip-components=1 -C "$src"
     gems_copy_debian "$name" "$src"
     chmod -R a+rX "$src/debian"
+    mapfile -t build_deps < <(gems_build_depends "$src/debian/control")
+    apt-get install -y --no-install-recommends "${build_deps[@]}"
     ;;
   *)
     echo "gems: unknown backport mode $mode" >&2
     exit 2
     ;;
 esac
-
-if ((use_mk_build_deps)); then
-  if ! mk-build-deps --install --tool 'apt-get -y --no-install-recommends' \
-    "$src/debian/control"; then
-    echo "gems: mk-build-deps reported a resolver issue; continuing to dpkg-buildpackage"
-  fi
-fi
 
 (
   cd "$src"

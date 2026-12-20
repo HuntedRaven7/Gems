@@ -77,3 +77,30 @@ gems_copy_debian() {
   fi
   cp -a "$debian_dir" "$src/debian"
 }
+
+gems_build_depends() {
+  local control="$1"
+  awk '
+    /^Build-Depends:/ {
+      in_field = 1
+      sub(/^Build-Depends:[[:space:]]*/, "")
+      printf "%s ", $0
+      next
+    }
+    in_field && /^ / {
+      sub(/^[[:space:]]+/, "")
+      printf "%s ", $0
+      next
+    }
+    in_field { exit }
+  ' "$control" \
+    | tr ',' '\n' \
+    | sed -E \
+        -e 's/^[[:space:]]+//' \
+        -e 's/[[:space:]]*\|.*$//' \
+        -e 's/[[:space:]]*\[[^]]*\][[:space:]]*//' \
+        -e 's/[[:space:]]*\([^)]*\)[[:space:]]*//' \
+        -e 's/[[:space:]]+$//' \
+    | sort -u \
+    | grep -v -E '^(debhelper-compat|dh-sequence-[^ ]+)$'
+}
