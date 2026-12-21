@@ -14,6 +14,21 @@ gems_require() {
   fi
 }
 
+gems_donor_version() {
+  local source="$1" donor="$2"
+  local index="/tmp/gems-sources-${donor}.txt"
+  gems_require curl xz
+  if [[ ! -f "$index" ]]; then
+    curl -fsSL --retry 3 --retry-delay 2 \
+      "https://deb.debian.org/debian/dists/${donor}/main/source/Sources.xz" \
+      | xz -dc > "$index"
+  fi
+  awk -v pkg="$source" '
+    /^Package:/ { found = ($2 == pkg) }
+    found && /^Version:/ { print $2; exit }
+  ' "$index"
+}
+
 gems_load_sources() {
   local sources_file="${GEMS_ROOT}/sources.env"
   if [[ ! -f "$sources_file" ]]; then
