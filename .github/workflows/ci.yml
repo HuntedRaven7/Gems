@@ -51,6 +51,13 @@ jobs:
         suite: ${{ fromJSON(needs.matrix.outputs.suites) }}
     steps:
       - uses: actions/checkout@v7
+      - name: Select container image
+        id: image
+        env:
+          SUITE: ${{ matrix.suite }}
+        run: |
+          image="$(bash -c 'source ci/config.sh; gems_image "$SUITE"')"
+          echo "image=$image" >> "$GITHUB_OUTPUT"
       - name: Compute backport cache key
         id: key
         env:
@@ -72,7 +79,7 @@ jobs:
           set -e
           while IFS= read -r name; do
             docker run --rm -v "$PWD:/repo" -w /repo -e REPO=/repo \
-              "debian:${SUITE}" bash ci/build-backport.sh "$name" "$SUITE"
+              "${{ steps.image.outputs.image }}" bash ci/build-backport.sh "$name" "$SUITE"
           done < <(jq -r --arg suite "$SUITE" \
             '.[] | select(.targets | index($suite) != null) | .name' backports/manifest.json)
       - name: Save backport cache
@@ -97,6 +104,13 @@ jobs:
         include: ${{ fromJSON(needs.matrix.outputs.packages) }}
     steps:
       - uses: actions/checkout@v7
+      - name: Select container image
+        id: image
+        env:
+          SUITE: ${{ matrix.suite }}
+        run: |
+          image="$(bash -c 'source ci/config.sh; gems_image "$SUITE"')"
+          echo "image=$image" >> "$GITHUB_OUTPUT"
       - name: Compute package cache key
         id: key
         env:
@@ -124,7 +138,7 @@ jobs:
           PACKAGE: ${{ matrix.package }}
         run: |
           docker run --rm -v "$PWD:/repo" -w /repo -e REPO=/repo \
-            "debian:${SUITE}" bash ci/build-package.sh "$PACKAGE" "$SUITE"
+            "${{ steps.image.outputs.image }}" bash ci/build-package.sh "$PACKAGE" "$SUITE"
       - name: Save package cache
         if: steps.restore.outputs.cache-hit != 'true' && (github.ref == 'refs/heads/main' || vars.GEMS_CACHE_WRITE_ON_PR == 'true')
         uses: actions/cache/save@v6
@@ -172,6 +186,18 @@ jobs:
         with:
           pattern: '*sid*'
           path: artifacts/sid
+          merge-multiple: true
+      - name: Download resolute artifacts
+        uses: actions/download-artifact@v8
+        with:
+          pattern: '*resolute*'
+          path: artifacts/resolute
+          merge-multiple: true
+      - name: Download stonking artifacts
+        uses: actions/download-artifact@v8
+        with:
+          pattern: '*stonking*'
+          path: artifacts/stonking
           merge-multiple: true
       - name: Generate and sign APT repository
         env:

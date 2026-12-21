@@ -2,7 +2,7 @@
 
 A signed APT repository of prebuilt Debian packages for packages that are useful around bootc and a Wayland desktop.
 
-- Suites: `stable`, `testing`, `sid` (aliases; they follow Debian as releases move)
+- Suites: `stable`, `testing`, `sid` (Debian aliases), `resolute` (Ubuntu 26.04 LTS), `stonking` (Ubuntu 26.10)
 - Architecture: `amd64`
 - Upstream releases are pinned in [`sources.env`](sources.env) and updated by Renovate.
 
@@ -44,11 +44,15 @@ renovate.json5           Renovate configuration
 3. Every package is built for every suite in a fresh container by installing its declared Build-Depends and running `dpkg-buildpackage -us -uc -b`. Upstream test suites run through `dh_auto_test`; lintian errors fail the build, warnings are reported.
 4. On `main`, all artifacts are assembled into a signed APT repository and deployed to GitHub Pages.
 
+Ubuntu packages are built in `ubuntu:26.04` / `ubuntu:26.10` containers and published as `resolute` / `stonking`. Use the codename in the APT source line, e.g. `deb ... https://quinn.tarxz.zip/gems resolute main`.
+
 Backport suites and individual package builds are cached with GitHub Actions cache. Keys include upstream pins, donor versions, suite, package name, and hashes of the relevant build files, so a version bump or packaging change rebuilds that target and saves a new cache. Cache writes from pull requests are enabled with `GEMS_CACHE_WRITE_ON_PR=true`; set it to `false` after merge so only `main` writes caches.
 
 Rust packages use a pinned `rustup` toolchain from `packages/<name>/rustup-toolchain` when present. This avoids rebuilding the whole Rust toolchain as a Debian backport for stable.
 
-Current stable-only source backports are `gpgme1.0`, `libxml2`, `wayland`, `wayland-protocols`, `libxkbcommon`, `libdrm`, `libdisplay-info`, `libwacom`, `libinput`, `pixman`, `wlroots`, `ostree`, `composefs`, and `cpptrace`. `gtk4-layer-shell` is packaged from upstream for all three suites because Debian does not ship it.
+Current Debian stable source backports are `gpgme1.0`, `libxml2`, `wayland`, `wayland-protocols`, `libxkbcommon`, `libdrm`, `libdisplay-info`, `libwacom`, `libinput`, `pixman`, `wlroots`, `ostree`, `composefs`, and `cpptrace`. `gtk4-layer-shell` is packaged from upstream for all three Debian suites because Debian does not ship it.
+
+Ubuntu 26.04 (`resolute`) needs only `wlroots` and `cpptrace` backports from Debian sid; Ubuntu 26.10 (`stonking`) needs no backports because its native dependencies satisfy every declared Build-Depends constraint.
 
 ## Upstream drift
 
@@ -94,7 +98,7 @@ sudo apt update
 sudo apt install bootc
 ```
 
-Replace `stable` with `testing` or `sid` as needed. `InRelease` is signed by the key exported to `repo.gpg`. The repository is served from the user site at `https://quinn.tarxz.zip/gems`.
+Replace `stable` with `testing`, `sid`, `resolute` (Ubuntu 26.04), or `stonking` (Ubuntu 26.10) as needed. `InRelease` is signed by the key exported to `repo.gpg`. The repository is served from the user site at `https://quinn.tarxz.zip/gems`.
 
 ## Local builds
 

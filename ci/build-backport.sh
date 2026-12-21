@@ -67,15 +67,21 @@ mkdir -p "$src" "$outdir"
 
 case "$mode" in
   debian-source)
-    donor="$(jq -r '.donor' <<<"$entry")"
     source="$(jq -r '.source' <<<"$entry")"
-    {
-      printf 'deb http://deb.debian.org/debian %s main\n' "$donor"
-      printf 'deb-src http://deb.debian.org/debian %s main\n' "$donor"
-    } > /etc/apt/sources.list.d/gems-donor.list
+    donor="$(jq -r '.donor // ""' <<<"$entry")"
+    if [[ -n "$donor" ]]; then
+      distro="$(jq -r '.donor_distro // "debian"' <<<"$entry")"
+      target="$donor"
+    else
+      distro="$(gems_distro "$suite")"
+      donor="$(gems_donor "$suite")"
+      target="$(gems_donor_target "$suite")"
+    fi
+    gems_donor_sources "$donor" "$distro" \
+      > /etc/apt/sources.list.d/gems-donor.list
     apt-get update -qq
 
-    version="$(gems_donor_version "$source" "$donor")"
+    version="$(gems_donor_version "$source" "$donor" "$distro")"
     if [[ -z "$version" ]]; then
       echo "gems: no donor version for $source in $donor" >&2
       exit 1
@@ -83,13 +89,7 @@ case "$mode" in
 
     # apt-get source resolves binary names first, which makes libxml2 pick
     # stable's older libxml2.9 source. Fetch the exact donor .dsc instead.
-    pool_version="${version#*:}"
-    if [[ "$source" == lib?* ]]; then
-      pool_prefix="lib${source:3:1}"
-    else
-      pool_prefix="${source:0:1}"
-    fi
-    dsc="https://deb.debian.org/debian/pool/main/${pool_prefix}/${source}/${source}_${pool_version}.dsc"
+    dsc="$(gems_dsc_url "$source" "$version" "$distro")"
     (cd "$work" && dget -u "$dsc")
 
     upstream_version="${pool_version%-*}"
@@ -106,7 +106,7 @@ case "$mode" in
         "Rebuild for the Gems repository (${suite})."
     )
     mapfile -t build_deps < <(gems_build_depends "$src/debian/control")
-    apt-get install -y -t "$donor" --no-install-recommends "${build_deps[@]}"
+    apt-get install -y -t "$target" --no-install-recommends "${build_deps[@]}"
     ;;
   upstream)
     repo="$(jq -r '.repo' <<<"$entry")"
