@@ -55,7 +55,14 @@ for suite in "${GEMS_SUITES[@]}"; do
   suite_artifacts="${artifacts}/${suite}"
   [[ -d "$suite_artifacts" ]] || { echo "publish: no artifacts for $suite" >&2; exit 1; }
   shopt -s nullglob
-  debs=("$suite_artifacts"/*.deb)
+  all_debs=("$suite_artifacts"/*.deb)
+  debs=()
+  for deb in "${all_debs[@]}"; do
+    # Debug symbol packages are large and would bloat the user-site artifact
+    # branch history. Keep them out of both Packages indexes and the pool.
+    [[ "$(basename "$deb")" == *dbgsym*.deb ]] && continue
+    debs+=("$deb")
+  done
   ((${#debs[@]})) || { echo "publish: no .deb files for $suite" >&2; exit 1; }
 
   pool="${public}/pool/${suite}"

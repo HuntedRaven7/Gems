@@ -46,6 +46,8 @@ renovate.json5           Renovate configuration
 
 Backport suites and individual package builds are cached with GitHub Actions cache. Keys include upstream pins, donor versions, suite, package name, and hashes of the relevant build files, so a version bump or packaging change rebuilds that target and saves a new cache. Cache writes from pull requests are enabled with `GEMS_CACHE_WRITE_ON_PR=true`; set it to `false` after merge so only `main` writes caches.
 
+Debug symbol packages are excluded from the published repository so the user-site artifact branch does not accumulate large binary blobs.
+
 Rust packages use a pinned `rustup` toolchain from `packages/<name>/rustup-toolchain` when present. This avoids rebuilding the whole Rust toolchain as a Debian backport for stable.
 
 Current stable-only source backports are `gpgme1.0`, `libxml2`, `wayland`, `wayland-protocols`, `libxkbcommon`, `libdrm`, `libdisplay-info`, `libwacom`, `libinput`, `pixman`, `wlroots`, `ostree`, `composefs`, and `cpptrace`. `gtk4-layer-shell` is packaged from upstream for all three suites because Debian does not ship it.
