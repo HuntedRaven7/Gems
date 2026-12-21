@@ -86,9 +86,10 @@ case "$mode" in
     fi
 
     (cd "$work" && apt-get source -t "$donor" "$source")
-    extracted="$(find "$work" -mindepth 1 -maxdepth 1 -type d -name "${source}-${version}" | head -n1)"
+    upstream_version="${version%-*}"
+    extracted="$(find "$work" -mindepth 1 -maxdepth 1 -type d -name "${source}-${upstream_version}" | head -n1)"
     if [[ -z "$extracted" ]]; then
-      echo "gems: expected ${source}-${version} from ${donor}" >&2
+      echo "gems: expected ${source}-${upstream_version} from ${donor} (${version})" >&2
       find "$work" -mindepth 1 -maxdepth 1 -type d -printf 'found: %f\n' >&2
       exit 1
     fi
