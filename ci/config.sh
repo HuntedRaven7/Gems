@@ -5,11 +5,13 @@ set -euo pipefail
 GEMS_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 GEMS_SUITES=(stable testing sid)
 GEMS_ARCH=amd64
-GEMS_PACKAGES=(bootc voxtype uupd bootupd homebrew brew-proxy)
+GEMS_PACKAGES=(bootc voxtype quickshell umbriel uupd bootupd homebrew brew-proxy)
 
 declare -A GEMS_REPOS=(
   [bootc]=bootc-dev/bootc
   [voxtype]=peteonrails/voxtype
+  [quickshell]=quickshell-mirror/quickshell
+  [umbriel]=noctalia-dev/umbriel
   [uupd]=ublue-os/uupd
   [bootupd]=coreos/bootupd
   [homebrew]=Homebrew/brew
