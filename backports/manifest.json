@@ -7,6 +7,13 @@
     "targets": ["stable"]
   },
   {
+    "name": "libxml2",
+    "mode": "debian-source",
+    "donor": "sid",
+    "source": "libxml2",
+    "targets": ["stable"]
+  },
+  {
     "name": "wayland",
     "mode": "debian-source",
     "donor": "sid",

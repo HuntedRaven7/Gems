@@ -48,8 +48,8 @@ if [[ -d "$backport_dir" ]] && compgen -G "${backport_dir}/*.deb" >/dev/null; th
 fi
 
 apt-get install -y --no-install-recommends \
-  apt-utils build-essential ca-certificates curl debhelper devscripts fakeroot lintian unzip
-gems_require apt-ftparchive dpkg-buildpackage lintian tar
+  apt-utils build-essential ca-certificates curl debhelper devscripts fakeroot git lintian unzip xz-utils
+gems_require apt-ftparchive dpkg-buildpackage lintian tar xz
 
 work="${REPO}/.build/work/${suite}/${package}"
 src="${work}/src"

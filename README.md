@@ -14,6 +14,7 @@ A signed APT repository of prebuilt Debian packages for packages that are useful
 | `voxtype` | <https://github.com/peteonrails/voxtype> | Upstream `packaging/debian/` is vendored verbatim at the pinned tag |
 | `quickshell` | <https://github.com/quickshell-mirror/quickshell> | Builds upstream release tags |
 | `umbriel` | <https://github.com/noctalia-dev/umbriel> | Builds upstream release tags |
+| `ly` | <https://github.com/fairyglade/ly> | Builds upstream release tags with a pinned Zig toolchain |
 | `uupd` | <https://github.com/ublue-os/uupd> | From the same upstream used by the referenced Arch repo |
 | `bootupd` | <https://github.com/coreos/bootupd> | Bootloader updater for bootc images |
 | `homebrew` | <https://github.com/Homebrew/brew> | Adapted from `Lumaeris/homebrew-arch`; pinned Universal Blue system files |
@@ -45,7 +46,7 @@ renovate.json5           Renovate configuration
 
 Rust packages use a pinned `rustup` toolchain from `packages/<name>/rustup-toolchain` when present. This avoids rebuilding the whole Rust toolchain as a Debian backport for stable.
 
-Current stable-only source backports are `gpgme1.0`, `wayland`, `wayland-protocols`, `libxkbcommon`, `libdrm`, `libdisplay-info`, `libinput`, `pixman`, `wlroots`, `ostree`, `composefs`, and `cpptrace`. `gtk4-layer-shell` is packaged from upstream for all three suites because Debian does not ship it.
+Current stable-only source backports are `gpgme1.0`, `libxml2`, `wayland`, `wayland-protocols`, `libxkbcommon`, `libdrm`, `libdisplay-info`, `libinput`, `pixman`, `wlroots`, `ostree`, `composefs`, and `cpptrace`. `gtk4-layer-shell` is packaged from upstream for all three suites because Debian does not ship it.
 
 ## Upstream drift
 

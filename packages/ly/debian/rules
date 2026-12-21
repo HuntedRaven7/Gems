@@ -1,0 +1,31 @@
+#!/usr/bin/make -f
+
+export DEB_BUILD_MAINT_OPTIONS = hardening=+all
+
+ZIG = $(CURDIR)/.gems-sources/zig/zig
+PKG = $(CURDIR)/debian/ly
+
+%:
+	dh $@ --buildsystem=none
+
+override_dh_auto_configure:
+	@:
+
+override_dh_auto_build:
+	$(ZIG) build -Doptimize=ReleaseSafe
+
+override_dh_auto_test:
+	@:
+
+override_dh_auto_install:
+	$(ZIG) build -Doptimize=ReleaseSafe installexe \
+		-Ddest_directory=$(PKG) \
+		-Dconfig_directory=/etc \
+		-Dpam_directory=/etc \
+		-Dprefix_directory=/usr \
+		-Dname=ly \
+		-Dinit_system=systemd \
+		-Ddefault_tty=2
+
+override_dh_auto_clean:
+	rm -rf zig-out .zig-cache

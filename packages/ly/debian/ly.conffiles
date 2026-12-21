@@ -1,0 +1,9 @@
+/etc/ly/config.ini
+/etc/ly/config.ini.example
+/etc/ly/custom-sessions/README
+/etc/ly/example.dur
+/etc/ly/example.lua
+/etc/ly/setup.sh
+/etc/ly/startup.sh
+/etc/pam.d/ly
+/etc/pam.d/ly-autologin
