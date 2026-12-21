@@ -51,7 +51,21 @@ jobs:
         suite: ${{ fromJSON(needs.matrix.outputs.suites) }}
     steps:
       - uses: actions/checkout@v4
+      - name: Compute backport cache key
+        id: key
+        env:
+          SUITE: ${{ matrix.suite }}
+        run: |
+          key="$(bash ci/cache-key.sh backport "$SUITE")"
+          echo "key=$key" >> "$GITHUB_OUTPUT"
+      - name: Restore backport cache
+        id: restore
+        uses: actions/cache/restore@v4
+        with:
+          path: .build/backports/${{ matrix.suite }}
+          key: ${{ steps.key.outputs.key }}
       - name: Build backports for ${{ matrix.suite }} in manifest order
+        if: steps.restore.outputs.cache-hit != 'true'
         env:
           SUITE: ${{ matrix.suite }}
         run: |
@@ -61,6 +75,12 @@ jobs:
               "debian:${SUITE}" bash ci/build-backport.sh "$name" "$SUITE"
           done < <(jq -r --arg suite "$SUITE" \
             '.[] | select(.targets | index($suite) != null) | .name' backports/manifest.json)
+      - name: Save backport cache
+        if: steps.restore.outputs.cache-hit != 'true' && (github.ref == 'refs/heads/main' || vars.GEMS_CACHE_WRITE_ON_PR == 'true')
+        uses: actions/cache/save@v4
+        with:
+          path: .build/backports/${{ matrix.suite }}
+          key: ${{ steps.key.outputs.key }}
       - uses: actions/upload-artifact@v4
         with:
           name: backports-${{ matrix.suite }}
@@ -77,18 +97,40 @@ jobs:
         include: ${{ fromJSON(needs.matrix.outputs.packages) }}
     steps:
       - uses: actions/checkout@v4
+      - name: Compute package cache key
+        id: key
+        env:
+          SUITE: ${{ matrix.suite }}
+          PACKAGE: ${{ matrix.package }}
+        run: |
+          key="$(bash ci/cache-key.sh package "$PACKAGE" "$SUITE")"
+          echo "key=$key" >> "$GITHUB_OUTPUT"
+      - name: Restore package cache
+        id: restore
+        uses: actions/cache/restore@v4
+        with:
+          path: .build/out/${{ matrix.suite }}
+          key: ${{ steps.key.outputs.key }}
       - name: Download backports for ${{ matrix.suite }}
+        if: steps.restore.outputs.cache-hit != 'true'
         uses: actions/download-artifact@v4
         with:
           name: backports-${{ matrix.suite }}
           path: .build/backports/${{ matrix.suite }}
       - name: Build ${{ matrix.package }} for ${{ matrix.suite }}
+        if: steps.restore.outputs.cache-hit != 'true'
         env:
           SUITE: ${{ matrix.suite }}
           PACKAGE: ${{ matrix.package }}
         run: |
           docker run --rm -v "$PWD:/repo" -w /repo -e REPO=/repo \
             "debian:${SUITE}" bash ci/build-package.sh "$PACKAGE" "$SUITE"
+      - name: Save package cache
+        if: steps.restore.outputs.cache-hit != 'true' && (github.ref == 'refs/heads/main' || vars.GEMS_CACHE_WRITE_ON_PR == 'true')
+        uses: actions/cache/save@v4
+        with:
+          path: .build/out/${{ matrix.suite }}
+          key: ${{ steps.key.outputs.key }}
       - uses: actions/upload-artifact@v4
         with:
           name: packages-${{ matrix.suite }}-${{ matrix.package }}

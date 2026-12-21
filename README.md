@@ -44,6 +44,8 @@ renovate.json5           Renovate configuration
 3. Every package is built for every suite in a fresh container by installing its declared Build-Depends and running `dpkg-buildpackage -us -uc -b`. Upstream test suites run through `dh_auto_test`; lintian errors fail the build, warnings are reported.
 4. On `main`, all artifacts are assembled into a signed APT repository and deployed to GitHub Pages.
 
+Backport suites and individual package builds are cached with GitHub Actions cache. Keys include upstream pins, donor versions, suite, package name, and hashes of the relevant build files, so a version bump or packaging change rebuilds that target and saves a new cache. Cache writes from pull requests are enabled with `GEMS_CACHE_WRITE_ON_PR=true`; set it to `false` after merge so only `main` writes caches.
+
 Rust packages use a pinned `rustup` toolchain from `packages/<name>/rustup-toolchain` when present. This avoids rebuilding the whole Rust toolchain as a Debian backport for stable.
 
 Current stable-only source backports are `gpgme1.0`, `libxml2`, `wayland`, `wayland-protocols`, `libxkbcommon`, `libdrm`, `libdisplay-info`, `libwacom`, `libinput`, `pixman`, `wlroots`, `ostree`, `composefs`, and `cpptrace`. `gtk4-layer-shell` is packaged from upstream for all three suites because Debian does not ship it.
@@ -70,6 +72,7 @@ Current stable-only source backports are `gpgme1.0`, `libxml2`, `wayland`, `wayl
    - Variable `GEMS_PAGES_BASE_URL`: `https://quinn.tarxz.zip/gems`
    - Variable `USER_SITE_REPO`: `HuntedRaven7/huntedraven7.github.io`
    - Variable `USER_SITE_BRANCH`: `gems-artifacts`
+   - Variable `GEMS_CACHE_WRITE_ON_PR`: `true` during PR testing, `false` after merge
 
 3. `quinn.tarxz.zip` is configured as the custom domain of `huntedraven7.github.io`. Gems publishes artifacts to the `gems-artifacts` branch of that repo; the user-site workflow copies them to `public/gems` before its Astro build. No Pages setting change is needed here.
 

@@ -1,0 +1,84 @@
+#!/usr/bin/env bash
+# Generate a GitHub Actions cache key for a backport suite or a package build.
+# The key changes when an upstream pin, donor version, or relevant file changes.
+set -euo pipefail
+
+source "$(dirname "$0")/config.sh"
+source "$(dirname "$0")/lib.sh"
+
+gems_require curl jq sha256sum
+gems_load_sources
+
+kind="$1"
+
+backport_versions() {
+  local suite="$1" name var source version
+  jq -r --arg suite "$suite" \
+    '.[] | select(.targets | index($suite) != null) | [.name, (.version_var // "-"), (.source // "-")] | join("|")' \
+    "${GEMS_ROOT}/backports/manifest.json" \
+    | while IFS='|' read -r name var source; do
+        [[ "$var" == "-" ]] && var=""
+        [[ "$source" == "-" ]] && source=""
+        if [[ -n "$var" ]]; then
+          version="${!var:-}"
+        else
+          version="$(curl -fsSL --retry 3 --retry-delay 2 \
+            "https://sources.debian.org/api/src/${source}/" \
+            | jq -r '[.versions[] | select(.suites[]? == "sid") | .version] | first // empty')"
+        fi
+        printf '%s=%s\n' "$name" "$version"
+      done
+}
+
+cache_hash() {
+  local -a files=()
+  local file
+  while IFS= read -r -d '' file; do
+    files+=("$file")
+  done < <(find "$@" -type f -print0 2>/dev/null | sort -z)
+
+  {
+    printf '%s\n' "$VERSIONS"
+    if ((${#files[@]})); then
+      printf '%s\0' "${files[@]}" \
+        | xargs -0 sha256sum \
+        | sort
+    fi
+  } | sha256sum | cut -c1-24
+}
+
+safe() {
+  printf '%s' "$1" | tr -c 'A-Za-z0-9._-' '-'
+}
+
+case "$kind" in
+  backport)
+    suite="$2"
+    VERSIONS="$(backport_versions "$suite")"
+    paths=("$GEMS_ROOT/ci" "$GEMS_ROOT/backports/manifest.json" "$GEMS_ROOT/sources.env")
+    while IFS= read -r name; do
+      if [[ -d "${GEMS_ROOT}/backports/${name}/debian" ]]; then
+        paths+=("${GEMS_ROOT}/backports/${name}/debian")
+      fi
+    done < <(jq -r --arg suite "$suite" \
+      '.[] | select(.targets | index($suite) != null) | .name' \
+      "${GEMS_ROOT}/backports/manifest.json")
+    prefix="gems-v${GEMS_CACHE_SCHEMA}-backport-$(safe "$suite")"
+    ;;
+  package)
+    name="$2"
+    suite="$3"
+    pin="$(gems_package_version "$name")"
+    [[ -n "$pin" ]] || { echo "gems: no version pin for $name" >&2; exit 1; }
+    VERSIONS="$(backport_versions "$suite")"
+    paths=("$GEMS_ROOT/ci" "$GEMS_ROOT/backports/manifest.json" \
+      "$GEMS_ROOT/sources.env" "$GEMS_ROOT/packages/${name}")
+    prefix="gems-v${GEMS_CACHE_SCHEMA}-package-$(safe "$name")-$(safe "$suite")-$(safe "$pin")"
+    ;;
+  *)
+    echo "usage: $0 backport SUITE | package NAME SUITE" >&2
+    exit 2
+    ;;
+esac
+
+printf '%s-%s\n' "$prefix" "$(cache_hash "${paths[@]}")"
