@@ -89,6 +89,7 @@ case "$mode" in
 
     # apt-get source resolves binary names first, which makes libxml2 pick
     # stable's older libxml2.9 source. Fetch the exact donor .dsc instead.
+    pool_version="${version#*:}"
     dsc="$(gems_dsc_url "$source" "$version" "$distro")"
     (cd "$work" && dget -u "$dsc")
 

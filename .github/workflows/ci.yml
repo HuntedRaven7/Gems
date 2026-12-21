@@ -58,6 +58,7 @@ jobs:
         run: |
           image="$(bash -c 'source ci/config.sh; gems_image "$SUITE"')"
           echo "image=$image" >> "$GITHUB_OUTPUT"
+          mkdir -p ".build/backports/${SUITE}"
       - name: Compute backport cache key
         id: key
         env:
@@ -82,8 +83,18 @@ jobs:
               "${{ steps.image.outputs.image }}" bash ci/build-backport.sh "$name" "$SUITE"
           done < <(jq -r --arg suite "$SUITE" \
             '.[] | select(.targets | index($suite) != null) | .name' backports/manifest.json)
+      - name: Check backport output
+        id: output
+        env:
+          SUITE: ${{ matrix.suite }}
+        run: |
+          if compgen -G ".build/backports/${SUITE}/*.deb" > /dev/null; then
+            echo "has=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "has=false" >> "$GITHUB_OUTPUT"
+          fi
       - name: Save backport cache
-        if: steps.restore.outputs.cache-hit != 'true' && (github.ref == 'refs/heads/main' || vars.GEMS_CACHE_WRITE_ON_PR == 'true')
+        if: steps.restore.outputs.cache-hit != 'true' && steps.output.outputs.has == 'true' && (github.ref == 'refs/heads/main' || vars.GEMS_CACHE_WRITE_ON_PR == 'true')
         uses: actions/cache/save@v6
         with:
           path: .build/backports/${{ matrix.suite }}
@@ -92,7 +103,7 @@ jobs:
         with:
           name: backports-${{ matrix.suite }}
           path: .build/backports/${{ matrix.suite }}/*.deb
-          if-no-files-found: error
+          if-no-files-found: ignore
 
   package:
     needs: [validate, matrix, backport]
@@ -131,6 +142,7 @@ jobs:
         with:
           name: backports-${{ matrix.suite }}
           path: .build/backports/${{ matrix.suite }}
+          if-no-files-found: ignore
       - name: Build ${{ matrix.package }} for ${{ matrix.suite }}
         if: steps.restore.outputs.cache-hit != 'true'
         env:

@@ -54,12 +54,15 @@ gems_dsc_url() {
 
 gems_donor_sources() {
   local donor="$1" distro="${2:-debian}"
+  # The exact source is fetched over HTTPS from the pool. The apt repo is only
+  # used for build dependencies, so trusted=yes avoids cross-distro keyring
+  # errors in disposable Ubuntu containers.
   if [[ "$distro" == ubuntu ]]; then
-    printf 'deb http://archive.ubuntu.com/ubuntu %s main universe\n' "$donor"
-    printf 'deb-src http://archive.ubuntu.com/ubuntu %s main universe\n' "$donor"
+    printf 'deb [trusted=yes] http://archive.ubuntu.com/ubuntu %s main universe\n' "$donor"
+    printf 'deb-src [trusted=yes] http://archive.ubuntu.com/ubuntu %s main universe\n' "$donor"
   else
-    printf 'deb http://deb.debian.org/debian %s main\n' "$donor"
-    printf 'deb-src http://deb.debian.org/debian %s main\n' "$donor"
+    printf 'deb [trusted=yes] http://deb.debian.org/debian %s main\n' "$donor"
+    printf 'deb-src [trusted=yes] http://deb.debian.org/debian %s main\n' "$donor"
   fi
 }
 
