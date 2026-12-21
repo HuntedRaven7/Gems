@@ -85,8 +85,18 @@ case "$mode" in
       exit 1
     fi
 
-    (cd "$work" && apt-get source -t "$donor" "$source")
-    upstream_version="${version%-*}"
+    # apt-get source resolves binary names first, which makes libxml2 pick
+    # stable's older libxml2.9 source. Fetch the exact donor .dsc instead.
+    pool_version="${version#*:}"
+    if [[ "$source" == lib?* ]]; then
+      pool_prefix="lib${source:3:1}"
+    else
+      pool_prefix="${source:0:1}"
+    fi
+    dsc="https://deb.debian.org/debian/pool/main/${pool_prefix}/${source}/${source}_${pool_version}.dsc"
+    (cd "$work" && dget -u -d "$dsc")
+
+    upstream_version="${pool_version%-*}"
     extracted="$(find "$work" -mindepth 1 -maxdepth 1 -type d -name "${source}-${upstream_version}" | head -n1)"
     if [[ -z "$extracted" ]]; then
       echo "gems: expected ${source}-${upstream_version} from ${donor} (${version})" >&2
@@ -99,7 +109,8 @@ case "$mode" in
       dch -b -v "${version}+gems1" --force-distribution -D unstable \
         "Rebuild for the Gems repository (${suite})."
     )
-    apt-get build-dep -y -t "$donor" --no-install-recommends "$source"
+    mapfile -t build_deps < <(gems_build_depends "$src/debian/control")
+    apt-get install -y -t "$donor" --no-install-recommends "${build_deps[@]}"
     ;;
   upstream)
     repo="$(jq -r '.repo' <<<"$entry")"
