@@ -1,0 +1,16 @@
+Source: brew-proxy
+Section: utils
+Priority: optional
+Maintainer: Gems Maintainers <gems@users.noreply.github.com>
+Build-Depends: debhelper-compat (= 13), cargo, libsystemd-dev, meson (>= 1.3), pkg-config, rustc
+Standards-Version: 4.7.0
+Rules-Requires-Root: no
+
+Package: brew-proxy
+Architecture: amd64
+Depends: ${misc:Depends}, ${shlibs:Depends}, dbus, homebrew, polkit
+Description: D-Bus activated proxy for a safer Homebrew setup
+ brew-proxy runs Homebrew commands through a D-Bus service so that a desktop
+ user does not need to grant the client direct access to the Homebrew prefix.
+ It ships the client, daemon, D-Bus and polkit policy, systemd units, and
+ shell integration from the upstream project.

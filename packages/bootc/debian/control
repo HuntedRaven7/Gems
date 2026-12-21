@@ -1,0 +1,38 @@
+Source: bootc
+Section: admin
+Priority: optional
+Maintainer: Gems Maintainers <gems@users.noreply.github.com>
+Build-Depends: debhelper-compat (= 13),
+               cargo (>= 1.88),
+               rustc (>= 1.88),
+               make,
+               go-md2man,
+               pkg-config,
+               libostree-dev (>= 2025.3),
+               libssl-dev,
+               libzstd-dev,
+               libsystemd-dev,
+               zlib1g-dev
+Standards-Version: 4.6.2
+Homepage: https://bootc.dev
+Vcs-Git: https://github.com/bootc-dev/bootc.git
+Vcs-Browser: https://github.com/bootc-dev/bootc
+Rules-Requires-Root: no
+
+Package: bootc
+Architecture: amd64
+Depends: ${misc:Depends}, ${shlibs:Depends},
+         composefs,
+         libostree-1-1 (>= 2025.3),
+         ostree (>= 2025.3),
+         skopeo,
+         systemd,
+         zstd
+Recommends: bootupd, dracut-core, podman
+Description: Transactional, in-place OS updates using OCI images
+ bootc applies OCI/Docker container images as bootable host systems and
+ performs transactional, in-place operating system updates.
+ .
+ It installs and manages bootable container images, including systemd
+ units, dracut initramfs integration and the system-reinstall-bootc and
+ bootc-initramfs-setup helpers.

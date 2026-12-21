@@ -1,0 +1,26 @@
+Source: bootupd
+Section: admin
+Priority: optional
+Maintainer: Gems Maintainers <gems@users.noreply.github.com>
+Build-Depends: debhelper-compat (= 13),
+               cargo,
+               rustc,
+               libssl-dev,
+               make,
+               pkg-config
+Standards-Version: 4.7.0
+Rules-Requires-Root: no
+Homepage: https://github.com/coreos/bootupd
+
+Package: bootupd
+Architecture: any
+Depends: ${shlibs:Depends},
+         ${misc:Depends},
+         systemd
+Recommends: efibootmgr,
+            grub-common
+Description: distribution-independent bootloader updater
+ bootupd updates the platform firmware bootloader independently of the host
+ package manager, using an A/B-style update payload for both BIOS and UEFI
+ systems. It also provides the bootupctl command line interface and the
+ varlink service used to trigger updates from the systemd units.

@@ -1,0 +1,30 @@
+[
+  {
+    "name": "gpgme1.0",
+    "mode": "debian-source",
+    "donor": "sid",
+    "source": "gpgme1.0",
+    "targets": ["stable"]
+  },
+  {
+    "name": "ostree",
+    "mode": "debian-source",
+    "donor": "sid",
+    "source": "ostree",
+    "targets": ["stable"]
+  },
+  {
+    "name": "composefs",
+    "mode": "debian-source",
+    "donor": "sid",
+    "source": "composefs",
+    "targets": ["stable"]
+  },
+  {
+    "name": "gtk4-layer-shell",
+    "mode": "upstream",
+    "repo": "wmww/gtk4-layer-shell",
+    "version_var": "GTK4_LAYER_SHELL_VERSION",
+    "targets": ["stable", "testing", "sid"]
+  }
+]

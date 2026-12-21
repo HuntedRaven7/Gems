@@ -1,0 +1,18 @@
+#!/usr/bin/make -f
+
+export DEB_BUILD_MAINT_OPTIONS = hardening=+all
+export CARGO_HOME = $(CURDIR)/debian/cargo_home
+
+# Upstream documents this non-SELinux build for distributions that do not
+# use SELinux.  --no-default-features also drops the initramfs crate's
+# default pre-6.15 composefs support, so it is re-enabled explicitly.
+export CARGO_OPTIONS := --no-default-features --features "install-to-disk pre-6.15"
+
+%:
+	dh $@
+
+override_dh_auto_clean:
+	rm -rf target debian/cargo_home
+
+override_dh_installsystemd:
+	dh_installsystemd --no-enable --no-start

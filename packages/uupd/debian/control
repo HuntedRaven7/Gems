@@ -1,0 +1,30 @@
+Source: uupd
+Section: admin
+Priority: optional
+Maintainer: Gems Maintainers <gems@users.noreply.github.com>
+Build-Depends: debhelper-compat (= 13),
+               golang-go,
+               make
+Standards-Version: 4.7.0
+Rules-Requires-Root: no
+Homepage: https://github.com/ublue-os/uupd
+
+Package: uupd
+Architecture: any
+Depends: ${shlibs:Depends},
+         ${misc:Depends},
+         libnotify-bin,
+         systemd
+Recommends: bootc | rpm-ostree,
+            distrobox,
+            flatpak,
+            fwupd,
+            podman,
+            polkitd,
+            skopeo
+Description: centralized update service for Universal Blue images
+ uupd performs scheduled and on-demand updates of flatpak applications,
+ distrobox containers, Brew packages, firmware and bootc/rpm-ostree based
+ host systems. The package includes the systemd service and timer units,
+ the polkit rule for unprivileged activation and the default configuration
+ under /usr/lib/uupd, which may be overridden from /etc/uupd/config.json.

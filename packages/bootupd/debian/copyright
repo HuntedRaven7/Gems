@@ -1,0 +1,11 @@
+Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+Upstream-Name: bootupd
+Upstream-Contact: Colin Walters <walters@verbum.org>
+Source: https://github.com/coreos/bootupd
+
+Files: *
+Copyright: 2020 Red Hat, Inc.
+License: Apache-2.0
+ bootupd is distributed under the Apache License, Version 2.0.
+ On Debian systems the full text can be found in
+ /usr/share/common-licenses/Apache-2.0.

@@ -1,0 +1,5 @@
+homebrew (7.0.21-1) unstable; urgency=medium
+
+  * Package Homebrew 7.0.21 with pinned Universal Blue system files.
+
+ -- Gems Maintainers <gems@users.noreply.github.com>  Sun, 20 Dec 2026 00:00:00 +0000

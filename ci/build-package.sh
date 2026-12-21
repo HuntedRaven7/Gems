@@ -1,0 +1,148 @@
+#!/usr/bin/env bash
+# Build one pinned package for one Debian suite.
+# Runs inside a debian:${SUITE} container with the repository mounted at /repo.
+set -euo pipefail
+
+REPO="${REPO:-$PWD}"
+# shellcheck source=ci/config.sh
+source "${REPO}/ci/config.sh"
+# shellcheck source=ci/lib.sh
+source "${REPO}/ci/lib.sh"
+
+if (($# != 2)); then
+  echo "usage: build-package.sh PACKAGE SUITE" >&2
+  exit 2
+fi
+
+package="$1"
+suite="$2"
+
+export DEBFULLNAME="Gems Maintainers"
+export DEBEMAIL="gems@users.noreply.github.com"
+
+if [[ ! " ${GEMS_PACKAGES[*]} " == *" ${package} "* ]]; then
+  echo "gems: unknown package $package" >&2
+  exit 2
+fi
+if [[ ! " ${GEMS_SUITES[*]} " == *" ${suite} "* ]]; then
+  echo "gems: unknown suite $suite" >&2
+  exit 2
+fi
+
+export DEBIAN_FRONTEND=noninteractive
+gems_require apt-get
+
+apt-get update -qq
+apt-get install -y --no-install-recommends apt-utils
+
+# A previous stage may have built backports for this suite. Make them
+# installable before resolving Build-Depends for the package itself.
+backport_dir="${REPO}/.build/backports/${suite}"
+if [[ -d "$backport_dir" ]] && compgen -G "${backport_dir}/*.deb" >/dev/null; then
+  (cd "$backport_dir" && apt-ftparchive packages . > Packages && gzip -9c Packages > Packages.gz)
+  printf 'deb [trusted=yes] file:%s ./\n' "$backport_dir" \
+    > /etc/apt/sources.list.d/gems-backports.list
+  printf 'Package: *\nPin: origin ""\nPin-Priority: 990\n' \
+    > /etc/apt/preferences.d/gems-backports
+  apt-get update -qq
+fi
+
+apt-get install -y --no-install-recommends \
+  apt-utils build-essential ca-certificates curl debhelper devscripts fakeroot lintian unzip
+gems_require apt-ftparchive dpkg-buildpackage lintian tar
+
+work="${REPO}/.build/work/${suite}/${package}"
+src="${work}/src"
+outdir="${REPO}/.build/out/${suite}"
+rm -rf "$work"
+mkdir -p "$src" "$outdir"
+
+fetch_script="${REPO}/packages/${package}/fetch.sh"
+if [[ -f "$fetch_script" ]]; then
+  "$fetch_script" "$src"
+else
+  gems_fetch_github_archive "$package" "$src"
+fi
+gems_copy_debian "$package" "$src"
+chmod -R a+rX "$src/debian"
+
+# Renovate updates sources.env; keep the built package version in lockstep
+# without touching the committed packaging (voxtype's copy must stay verbatim).
+pin_version="$(gems_package_version "$package")"
+deb_version="${pin_version#v}-1"
+sed -i "1s/^[^ ]* ([^)]*)/${package} (${deb_version})/" "$src/debian/changelog"
+
+use_rustup=0
+
+go_toolchain_file="${REPO}/packages/${package}/go-toolchain"
+if [[ -f "$go_toolchain_file" ]]; then
+  go_version="$(tr -d '[:space:]' < "$go_toolchain_file")"
+  go_tmp="$(mktemp -d)"
+  curl -fsSL --retry 3 --retry-delay 2 \
+    "https://go.dev/dl/go${go_version}.linux-amd64.tar.gz" -o "${go_tmp}/go.tar.gz"
+  rm -rf /usr/local/go
+  tar -xzf "${go_tmp}/go.tar.gz" -C /usr/local
+  rm -rf "$go_tmp"
+  export PATH="/usr/local/go/bin:${PATH}"
+fi
+
+mapfile -t build_deps < <(
+  gems_build_depends "$src/debian/control" | grep -v -E '^(cargo|rustc)( |$)' || true
+)
+apt-get install -y --no-install-recommends "${build_deps[@]}"
+
+# Install rustup after apt: Debian's cargo/rustc packages would remove it.
+toolchain_file="${REPO}/packages/${package}/rustup-toolchain"
+if [[ -f "$toolchain_file" ]]; then
+  use_rustup=1
+  apt-get install -y --no-install-recommends rustup
+  export CARGO_HOME=/usr/local/cargo
+  export RUSTUP_HOME=/usr/local/rustup
+  export PATH="${CARGO_HOME}/bin:${PATH}"
+  toolchain="$(tr -d '[:space:]' < "$toolchain_file")"
+  rustup toolchain install "$toolchain" --profile minimal
+  rustup default "$toolchain"
+fi
+
+# GitHub runners cannot grant bubblewrap the namespaces this upstream test
+# needs. Hide the binary so the test takes its own documented skip path; the
+# companion "refused without bwrap" test still runs.
+if [[ "$package" == "voxtype" ]] && command -v bwrap >/dev/null 2>&1; then
+  bwrap_bin="$(command -v bwrap)"
+  mv "$bwrap_bin" "${bwrap_bin}.gems-disabled"
+fi
+
+build_opts=(-us -uc -b)
+if ((use_rustup)); then
+  # dpkg cannot see the rustup toolchain as satisfying versioned Build-Depends.
+  build_opts+=(-d)
+fi
+
+(
+  cd "$src"
+  dpkg-buildpackage "${build_opts[@]}"
+)
+
+mapfile -t built < <(find "${src}/.." -maxdepth 1 -type f -name '*.deb' \
+  ! -name '*build-deps*' -print)
+if ((${#built[@]} == 0)); then
+  echo "gems: $package built no .deb files" >&2
+  exit 1
+fi
+published=()
+for deb in "${built[@]}"; do
+  published+=("${outdir}/$(basename "$deb")")
+done
+mv "${built[@]}" "$outdir"/
+
+# Errors are fatal; warnings are reported but do not block publication.
+lintian_args=(--fail-on error)
+if [[ "$package" == "voxtype" ]]; then
+  # debhelper and the upstream conffiles file both register the same file.
+  lintian_args+=(--suppress-tags duplicate-conffile)
+elif [[ "$package" == "homebrew" ]]; then
+  # The pinned brew-setup.service expects the tarball at this exact path.
+  # The fish vendor config is optional and harmless without fish installed.
+  lintian_args+=(--suppress-tags file-directly-in-usr-share,missing-dep-for-interpreter)
+fi
+lintian "${lintian_args[@]}" "${published[@]}"

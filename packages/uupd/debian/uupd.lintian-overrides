@@ -1,0 +1,3 @@
+# uupd intentionally builds with CGO_ENABLED=0 so the binary runs across
+# Universal Blue images without a matching glibc/toolchain pair.
+uupd binary: statically-linked-binary

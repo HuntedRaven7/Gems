@@ -1,0 +1,53 @@
+{
+  $schema: "https://docs.renovatebot.com/renovate-schema.json",
+  extends: ["config:recommended"],
+  customManagers: [
+    {
+      customType: "regex",
+      managerFilePatterns: ["/(^|/)sources\\.env$/"],
+      matchStrings: [
+        "^[A-Z0-9_]+_VERSION=(?<currentValue>[^\\s#]+)\\s+# renovate: datasource=(?<datasource>[^\\s]+) depName=(?<depName>[^\\s]+)(?:\\s+registryUrl=(?<registryUrl>[^\\s]+))?$",
+      ],
+      extractVersionTemplate: "^v?(?<version>.*)$",
+    },
+    {
+      customType: "regex",
+      managerFilePatterns: ["/(^|/)sources\\.env$/"],
+      matchStrings: [
+        "^[A-Z0-9_]+_REF=(?<currentDigest>[^\\s#]+)\\s+# renovate: datasource=git-refs depName=(?<depName>[^\\s]+)$",
+      ],
+      datasourceTemplate: "git-refs",
+      currentValueTemplate: "main",
+      packageNameTemplate: "https://github.com/{{{depName}}}",
+      versioningTemplate: "digest",
+    },
+    {
+      customType: "regex",
+      managerFilePatterns: ["/rustup-toolchain$/"],
+      matchStrings: ["^(?<currentValue>[0-9.]+)\\s*$"],
+      datasourceTemplate: "rust-version",
+      depNameTemplate: "rust",
+    },
+    {
+      customType: "regex",
+      managerFilePatterns: ["/go-toolchain$/"],
+      matchStrings: ["^(?<currentValue>[0-9.]+)\\s*$"],
+      datasourceTemplate: "golang-version",
+      depNameTemplate: "go",
+    },
+  ],
+  packageRules: [
+    {
+      matchManagers: ["custom.regex"],
+      groupName: "upstream releases",
+      labels: ["upstream"],
+    },
+    {
+      matchManagers: ["github-actions"],
+      groupName: "GitHub Actions",
+      labels: ["ci"],
+    },
+  ],
+  labels: ["dependencies"],
+  schedule: ["before 6am on monday"],
+}
