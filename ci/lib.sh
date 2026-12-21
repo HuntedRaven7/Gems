@@ -25,8 +25,8 @@ gems_donor_version() {
   fi
   awk -v pkg="$source" '
     /^Package:/ { found = ($2 == pkg) }
-    found && /^Version:/ { print $2; exit }
-  ' "$index"
+    found && /^Version:/ { print $2 }
+  ' "$index" | sort -uV | tail -n1
 }
 
 gems_load_sources() {
