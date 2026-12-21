@@ -41,8 +41,8 @@ fi
 
 apt-get install -y --no-install-recommends \
   apt-utils build-essential ca-certificates curl debhelper devscripts dh-python \
-  dpkg-dev fakeroot jq lintian pkg-config
-gems_require apt-ftparchive dpkg-buildpackage dch jq curl tar
+  dpkg-dev fakeroot jq lintian pkg-config xz-utils
+gems_require apt-ftparchive dpkg-buildpackage dch jq curl tar xz
 
 entry="$(jq -c --arg name "$name" '.[] | select(.name == $name)' "$manifest")"
 if [[ -z "$entry" ]]; then
@@ -75,11 +75,7 @@ case "$mode" in
     } > /etc/apt/sources.list.d/gems-donor.list
     apt-get update -qq
 
-    version="$(
-      curl -fsSL --retry 3 --retry-delay 2 "https://sources.debian.org/api/src/${source}/" \
-        | jq -r --arg donor "$donor" \
-            '[.versions[] | select(.suites[]? == $donor) | .version] | first // empty'
-    )"
+    version="$(gems_donor_version "$source" "$donor")"
     if [[ -z "$version" ]]; then
       echo "gems: no donor version for $source in $donor" >&2
       exit 1

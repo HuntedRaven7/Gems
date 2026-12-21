@@ -22,9 +22,7 @@ backport_versions() {
         if [[ -n "$var" ]]; then
           version="${!var:-}"
         else
-          version="$(curl -fsSL --retry 3 --retry-delay 2 \
-            "https://sources.debian.org/api/src/${source}/" \
-            | jq -r '[.versions[] | select(.suites[]? == "sid") | .version] | first // empty')"
+          version="$(gems_donor_version "$source" "sid")"
         fi
         printf '%s=%s\n' "$name" "$version"
       done
