@@ -104,12 +104,18 @@ if [[ -f "$toolchain_file" ]]; then
   rustup default "$toolchain"
 fi
 
-# GitHub runners cannot grant bubblewrap the namespaces this upstream test
-# needs. Hide the binary so the test takes its own documented skip path; the
-# companion "refused without bwrap" test still runs.
-if [[ "$package" == "voxtype" ]] && command -v bwrap >/dev/null 2>&1; then
-  bwrap_bin="$(command -v bwrap)"
-  mv "$bwrap_bin" "${bwrap_bin}.gems-disabled"
+if [[ "$package" == "voxtype" ]]; then
+  # GitHub runners cannot grant bubblewrap the namespaces this upstream test
+  # needs. Hide the binary so the test takes its own documented skip path; the
+  # companion "refused without bwrap" test still runs.
+  if command -v bwrap >/dev/null 2>&1; then
+    bwrap_bin="$(command -v bwrap)"
+    mv "$bwrap_bin" "${bwrap_bin}.gems-disabled"
+  fi
+
+  # meeting_recover asserts daemon state across process kills. Parallel tests
+  # make that timing-sensitive; libtest's thread count keeps it deterministic.
+  export RUST_TEST_THREADS=1
 fi
 
 build_opts=(-us -uc -b)
