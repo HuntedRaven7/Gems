@@ -40,8 +40,8 @@ if [[ -d "$backport_dir" ]] && compgen -G "${backport_dir}/*.deb" >/dev/null; th
 fi
 
 apt-get install -y --no-install-recommends \
-  apt-utils build-essential ca-certificates curl debhelper devscripts dpkg-dev \
-  fakeroot jq lintian pkg-config
+  apt-utils build-essential ca-certificates curl debhelper devscripts dh-python \
+  dpkg-dev fakeroot jq lintian pkg-config
 gems_require apt-ftparchive dpkg-buildpackage dch jq curl tar
 
 entry="$(jq -c --arg name "$name" '.[] | select(.name == $name)' "$manifest")"
