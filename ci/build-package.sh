@@ -20,6 +20,12 @@ suite="$2"
 export DEBFULLNAME="Gems Maintainers"
 export DEBEMAIL="gems@users.noreply.github.com"
 
+# Ubuntu debhelper renames automatic dbgsym packages to .ddeb while
+# dpkg-genbuildinfo still expects .deb. Debug symbols are not published.
+if [[ "$(gems_distro "${2:-}")" == ubuntu ]]; then
+  export DEB_BUILD_OPTIONS="${DEB_BUILD_OPTIONS:-} noautodbgsym"
+fi
+
 if [[ ! " ${GEMS_PACKAGES[*]} " == *" ${package} "* ]]; then
   echo "gems: unknown package $package" >&2
   exit 2

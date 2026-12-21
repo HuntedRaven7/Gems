@@ -21,6 +21,12 @@ manifest="${REPO}/backports/manifest.json"
 export DEBFULLNAME="Gems Maintainers"
 export DEBEMAIL="gems@users.noreply.github.com"
 
+# Ubuntu debhelper renames automatic dbgsym packages to .ddeb while
+# dpkg-genbuildinfo still expects .deb. Debug symbols are not published.
+if [[ "$(gems_distro "$2")" == ubuntu ]]; then
+  export DEB_BUILD_OPTIONS="${DEB_BUILD_OPTIONS:-} noautodbgsym"
+fi
+
 gems_require apt-get
 gems_load_sources
 
