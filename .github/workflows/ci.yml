@@ -18,7 +18,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Validate repository metadata
         run: bash ci/validate.sh
 
@@ -30,7 +30,7 @@ jobs:
       packages: ${{ steps.matrix.outputs.packages }}
       suites: ${{ steps.matrix.outputs.suites }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Build matrices
         id: matrix
         run: |
@@ -50,7 +50,7 @@ jobs:
       matrix:
         suite: ${{ fromJSON(needs.matrix.outputs.suites) }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Compute backport cache key
         id: key
         env:
@@ -60,7 +60,7 @@ jobs:
           echo "key=$key" >> "$GITHUB_OUTPUT"
       - name: Restore backport cache
         id: restore
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v6
         with:
           path: .build/backports/${{ matrix.suite }}
           key: ${{ steps.key.outputs.key }}
@@ -77,11 +77,11 @@ jobs:
             '.[] | select(.targets | index($suite) != null) | .name' backports/manifest.json)
       - name: Save backport cache
         if: steps.restore.outputs.cache-hit != 'true' && (github.ref == 'refs/heads/main' || vars.GEMS_CACHE_WRITE_ON_PR == 'true')
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@v6
         with:
           path: .build/backports/${{ matrix.suite }}
           key: ${{ steps.key.outputs.key }}
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: backports-${{ matrix.suite }}
           path: .build/backports/${{ matrix.suite }}/*.deb
@@ -96,7 +96,7 @@ jobs:
       matrix:
         include: ${{ fromJSON(needs.matrix.outputs.packages) }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Compute package cache key
         id: key
         env:
@@ -107,13 +107,13 @@ jobs:
           echo "key=$key" >> "$GITHUB_OUTPUT"
       - name: Restore package cache
         id: restore
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v6
         with:
           path: .build/out/${{ matrix.suite }}
           key: ${{ steps.key.outputs.key }}
       - name: Download backports for ${{ matrix.suite }}
         if: steps.restore.outputs.cache-hit != 'true'
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: backports-${{ matrix.suite }}
           path: .build/backports/${{ matrix.suite }}
@@ -127,11 +127,11 @@ jobs:
             "debian:${SUITE}" bash ci/build-package.sh "$PACKAGE" "$SUITE"
       - name: Save package cache
         if: steps.restore.outputs.cache-hit != 'true' && (github.ref == 'refs/heads/main' || vars.GEMS_CACHE_WRITE_ON_PR == 'true')
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@v6
         with:
           path: .build/out/${{ matrix.suite }}
           key: ${{ steps.key.outputs.key }}
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: packages-${{ matrix.suite }}-${{ matrix.package }}
           path: .build/out/${{ matrix.suite }}/*.deb
@@ -150,25 +150,25 @@ jobs:
       name: github-pages
       url: ${{ steps.deploy.outputs.page_url }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Install APT repository tools
         run: |
           sudo apt-get update
           sudo apt-get install -y apt-utils
       - name: Download stable artifacts
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           pattern: '*stable*'
           path: artifacts/stable
           merge-multiple: true
       - name: Download testing artifacts
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           pattern: '*testing*'
           path: artifacts/testing
           merge-multiple: true
       - name: Download sid artifacts
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           pattern: '*sid*'
           path: artifacts/sid
@@ -191,9 +191,9 @@ jobs:
             exit 1
           fi
           bash ci/publish-user-site.sh public
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v5
         with:
           path: public
       - name: Deploy to GitHub Pages
         id: deploy
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
