@@ -85,10 +85,11 @@ case "$mode" in
       exit 1
     fi
 
-    (cd "$work" && apt-get source -t "$donor" "${source}=${version}")
-    extracted="$(find "$work" -mindepth 1 -maxdepth 1 -type d -name "${source}-*" | head -n1)"
+    (cd "$work" && apt-get source -t "$donor" "$source")
+    extracted="$(find "$work" -mindepth 1 -maxdepth 1 -type d -name "${source}-${version}" | head -n1)"
     if [[ -z "$extracted" ]]; then
-      echo "gems: could not find extracted source for $source" >&2
+      echo "gems: expected ${source}-${version} from ${donor}" >&2
+      find "$work" -mindepth 1 -maxdepth 1 -type d -printf 'found: %f\n' >&2
       exit 1
     fi
     src="$extracted"
@@ -97,7 +98,7 @@ case "$mode" in
       dch -b -v "${version}+gems1" --force-distribution -D unstable \
         "Rebuild for the Gems repository (${suite})."
     )
-    apt-get build-dep -y -t "$donor" --no-install-recommends "${source}=${version}"
+    apt-get build-dep -y -t "$donor" --no-install-recommends "$source"
     ;;
   upstream)
     repo="$(jq -r '.repo' <<<"$entry")"
