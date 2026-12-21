@@ -141,7 +141,9 @@ esac
 
 (
   cd "$src"
-  dpkg-buildpackage -us -uc -b
+  # Build-Depends were installed from the donor control. Virtual packages such
+  # as debhelper-compat cannot be checked against the target suite's versions.
+  dpkg-buildpackage -us -uc -b -d
 )
 
 mapfile -t built < <(find "${src}/.." -maxdepth 1 -type f -name '*.deb' \
