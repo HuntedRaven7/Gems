@@ -1,6 +1,6 @@
 #!/usr/bin/make -f
 
-export GOFLAGS := -mod=vendor
+export GOFLAGS := -mod=vendor -buildvcs=false
 
 VERSION = $(shell dpkg-parsechangelog -SVersion | sed 's/-[^-]*$$//')
 

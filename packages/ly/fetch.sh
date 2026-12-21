@@ -11,6 +11,7 @@ source "$repo_root/ci/lib.sh"
 
 gems_require curl tar xz
 
+gems_load_sources
 version="$(gems_package_version ly)"
 zig_version="${LY_ZIG_VERSION:?missing LY_ZIG_VERSION pin}"
 

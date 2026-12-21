@@ -49,6 +49,13 @@
     "targets": ["stable"]
   },
   {
+    "name": "libwacom",
+    "mode": "debian-source",
+    "donor": "sid",
+    "source": "libwacom",
+    "targets": ["stable"]
+  },
+  {
     "name": "libinput",
     "mode": "debian-source",
     "donor": "sid",
