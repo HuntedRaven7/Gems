@@ -23,8 +23,12 @@ fi
 
 export GNUPGHOME
 GNUPGHOME="$(mktemp -d)"
+passphrase_file="$(mktemp)"
+release_tmp="$(mktemp)"
 chmod 700 "$GNUPGHOME"
-trap 'rm -rf "$GNUPGHOME"' EXIT
+chmod 600 "$passphrase_file"
+printf '%s\n' "${GEMS_GPG_PASSPHRASE:-}" > "$passphrase_file"
+trap 'rm -rf "$GNUPGHOME" "$passphrase_file" "$release_tmp"' EXIT
 
 printf '%s\n' "$GEMS_GPG_KEY" | gpg --batch --import >/dev/null 2>&1
 key_id="${GEMS_GPG_KEY_ID:-$(
@@ -39,7 +43,7 @@ mkdir -p "$public"
 gpg --batch --yes --export "$key_id" > "$public/repo.gpg"
 gpg --batch --yes --armor --export "$key_id" > "$public/repo.gpg.asc"
 
-sign_args=(--batch --yes --pinentry-mode loopback --passphrase "${GEMS_GPG_PASSPHRASE:-}")
+sign_args=(--batch --yes --pinentry-mode loopback --passphrase-file "$passphrase_file")
 
 for suite in "${GEMS_SUITES[@]}"; do
   codename="$(gems_suite_codename "$suite")"
@@ -76,7 +80,10 @@ for suite in "${GEMS_SUITES[@]}"; do
     -o "APT::FTPArchive::Release::Architectures=${GEMS_ARCH}" \
     -o "APT::FTPArchive::Release::Components=main" \
     -o "APT::FTPArchive::Release::Description=Gems prebuilt Debian packages (${suite})" \
-    release "$public/dists/${suite}" > "$public/dists/${suite}/Release"
+    release "$public/dists/${suite}" > "$release_tmp"
+  rm -f "$public/dists/${suite}/Release" \
+    "$public/dists/${suite}/InRelease" "$public/dists/${suite}/Release.gpg"
+  mv "$release_tmp" "$public/dists/${suite}/Release"
 
   gpg "${sign_args[@]}" --clearsign \
     -o "$public/dists/${suite}/InRelease" "$public/dists/${suite}/Release"

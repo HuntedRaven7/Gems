@@ -9,9 +9,14 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   validate:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - name: Validate repository metadata
@@ -20,6 +25,7 @@ jobs:
   matrix:
     needs: validate
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     outputs:
       packages: ${{ steps.matrix.outputs.packages }}
       suites: ${{ steps.matrix.outputs.suites }}
@@ -30,14 +36,15 @@ jobs:
         run: |
           packages="$(bash -c 'source ci/config.sh; printf "%s\n" "${GEMS_PACKAGES[@]}"' \
             | jq -R -s 'split("\n")[:-1]')"
-          echo "packages=$(jq -c '[.[] as $p | ["stable", "testing", "sid"][] | {package: $p, suite: .}]' <<<"$packages")" >> "$GITHUB_OUTPUT"
           suites="$(bash -c 'source ci/config.sh; printf "%s\n" "${GEMS_SUITES[@]}"' \
             | jq -R -s 'split("\n")[:-1]')"
           echo "suites=$(jq -c '.' <<<"$suites")" >> "$GITHUB_OUTPUT"
+          echo "packages=$(jq -c --argjson suites "$suites" '[.[] as $p | $suites[] | {package: $p, suite: .}]' <<<"$packages")" >> "$GITHUB_OUTPUT"
 
   backport:
     needs: matrix
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
@@ -63,6 +70,7 @@ jobs:
   package:
     needs: [validate, matrix, backport]
     runs-on: ubuntu-latest
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
@@ -91,6 +99,7 @@ jobs:
     if: github.event_name != 'pull_request'
     needs: package
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     permissions:
       contents: read
       pages: write

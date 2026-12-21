@@ -1,4 +1,4 @@
-gtk4-layer-shell (1.3.0-1) unstable; urgency=medium
+gtk4-layer-shell (1.3.0-1+gems1) unstable; urgency=medium
 
   * Package upstream v1.3.0 for Gems (stable, testing and sid).
   * Ship the shared library and LD_PRELOAD helper, headers and pkg-config

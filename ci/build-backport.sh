@@ -115,6 +115,8 @@ case "$mode" in
     tar -xzf "$tarball" --strip-components=1 -C "$src"
     gems_copy_debian "$name" "$src"
     chmod -R a+rX "$src/debian"
+    deb_version="${version#v}-1+gems1"
+    sed -i "1s/^[^ ]* ([^)]*)/${name} (${deb_version})/" "$src/debian/changelog"
     mapfile -t build_deps < <(gems_build_depends "$src/debian/control")
     apt-get install -y --no-install-recommends "${build_deps[@]}"
     ;;

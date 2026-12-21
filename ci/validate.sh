@@ -42,6 +42,19 @@ for package in "${GEMS_PACKAGES[@]}"; do
   fi
 done
 
+if [[ -f "${GEMS_ROOT}/backports/manifest.json" ]]; then
+  while IFS=$'\t' read -r name mode version_var; do
+    [[ "$mode" == upstream ]] || continue
+    version="${!version_var:-}"
+    expected="${version#v}-1+gems1"
+    actual="$(sed -n '1s/^[^ ]* (\([^)]*\)).*/\1/p' \
+      "${GEMS_ROOT}/backports/${name}/debian/changelog")"
+    [[ "$actual" == "$expected" ]] \
+      || fail "backport ${name}: changelog version '${actual}' does not match pin ${version}"
+  done < <(jq -r '.[] | [.name, .mode, (.version_var // "")] | @tsv' \
+    "${GEMS_ROOT}/backports/manifest.json")
+fi
+
 for suite in "${GEMS_SUITES[@]}"; do
   [[ "$suite" =~ ^(stable|testing|sid)$ ]] || fail "unexpected suite $suite"
 done

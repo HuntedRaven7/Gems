@@ -16,11 +16,6 @@ declare -A GEMS_REPOS=(
   [brew-proxy]=HastD/brew-proxy
 )
 
-# Packages whose pinned source archive is placed in a subdirectory other than
-# the archive root. The build script copies only packages/<name>/debian/ into
-# the extracted source, so this stays empty for now.
-declare -A GEMS_SOURCE_SUBDIR=()
-
 gems_upper() {
   printf '%s' "$1" | tr '[:lower:]-' '[:upper:]_'
 }

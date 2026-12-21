@@ -66,7 +66,7 @@ Current stable-only source backports are `gpgme1.0`, `ostree`, and `composefs`. 
 
 3. Set **Settings → Pages → Build and deployment → Source** to **GitHub Actions**. The `publish` job exports the public key as `repo.gpg` on every publish.
 
-4. Install the [Renovate GitHub app](https://docs.renovatebot.com/install-github-app/) for this repository. Renovate updates `sources.env` and GitHub Actions; it does not edit vendored packaging.
+4. Install the [Renovate GitHub app](https://docs.renovatebot.com/install-github-app/) for this repository. Renovate updates `sources.env`, toolchain pins, and GitHub Actions; it does not edit vendored packaging.
 
 5. Optionally create the `drift` label; the drift workflow creates it if missing.
 
