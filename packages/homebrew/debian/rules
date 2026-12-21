@@ -1,0 +1,33 @@
+#!/usr/bin/make -f
+
+PKG = debian/homebrew
+BUILD = debian/.gems-build
+
+%:
+	dh $@
+
+override_dh_auto_configure:
+	@:
+
+override_dh_auto_build:
+	@:
+
+override_dh_auto_test:
+	@:
+
+override_dh_auto_install:
+	rm -rf $(BUILD)
+	mkdir -p $(BUILD)/home/linuxbrew/.linuxbrew
+	tar --exclude=./debian --exclude=./.gems-sources --exclude=./$(BUILD) \
+		-C . -cf - . \
+		| tar -C $(BUILD)/home/linuxbrew/.linuxbrew -xf -
+	cp -a .gems-sources/ublue-brew/system_files/. $(PKG)/
+	chmod 755 $(PKG)/etc/profile.d/brew-bash-completion.sh \
+		$(PKG)/usr/share/fish/vendor_conf.d/ublue-brew.fish
+	install -d $(PKG)/usr/share
+	tar --zstd -C $(BUILD) -cf $(PKG)/usr/share/homebrew.tar.zst \
+		home/linuxbrew/.linuxbrew
+
+override_dh_auto_clean:
+	rm -rf $(BUILD)
+	dh_auto_clean

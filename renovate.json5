@@ -6,9 +6,20 @@
       customType: "regex",
       managerFilePatterns: ["/(^|/)sources\\.env$/"],
       matchStrings: [
-        "^[A-Z0-9_]+_VERSION=(?<currentValue>[^\\s#]+)\\s+# renovate: datasource=(?<datasource>[^\\s]+) depName=(?<depName>[^\\s]+)$",
+        "^[A-Z0-9_]+_VERSION=(?<currentValue>[^\\s#]+)\\s+# renovate: datasource=(?<datasource>[^\\s]+) depName=(?<depName>[^\\s]+)(?:\\s+registryUrl=(?<registryUrl>[^\\s]+))?$",
       ],
       extractVersionTemplate: "^v?(?<version>.*)$",
+    },
+    {
+      customType: "regex",
+      managerFilePatterns: ["/(^|/)sources\\.env$/"],
+      matchStrings: [
+        "^[A-Z0-9_]+_REF=(?<currentDigest>[^\\s#]+)\\s+# renovate: datasource=git-refs depName=(?<depName>[^\\s]+)$",
+      ],
+      datasourceTemplate: "git-refs",
+      currentValueTemplate: "main",
+      packageNameTemplate: "https://github.com/{{{depName}}}",
+      versioningTemplate: "digest",
     },
   ],
   packageRules: [

@@ -1,0 +1,8 @@
+prefix=/usr
+libdir=${prefix}/lib
+systemdsystemunitdir=${prefix}/lib/systemd/system
+sysusersdir=${prefix}/lib/sysusers.d
+
+Name: systemd
+Description: Debian systemd installation paths
+Version: 255

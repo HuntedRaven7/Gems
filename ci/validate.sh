@@ -35,6 +35,11 @@ for package in "${GEMS_PACKAGES[@]}"; do
     || fail "${package}: malformed first changelog entry '$changelog_version'"
 
   [[ -x "${debian}/rules" ]] || fail "${package}: debian/rules is not executable"
+
+  fetch_script="${GEMS_ROOT}/packages/${package}/fetch.sh"
+  if [[ -f "$fetch_script" && ! -x "$fetch_script" ]]; then
+    fail "${package}: fetch.sh is not executable"
+  fi
 done
 
 for suite in "${GEMS_SUITES[@]}"; do

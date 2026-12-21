@@ -1,0 +1,19 @@
+Source: homebrew
+Section: utils
+Priority: optional
+Maintainer: Gems Maintainers <gems@users.noreply.github.com>
+Build-Depends: debhelper-compat (= 13), zstd
+Standards-Version: 4.7.0
+Rules-Requires-Root: no
+
+Package: homebrew
+Architecture: amd64
+Depends: ${misc:Depends}, curl, git, procps, sudo, zstd
+Description: package manager for Linux, prebuilt for bootc images
+ Homebrew is a package manager that installs software without relying on the
+ distribution package manager. This package ships a pinned Homebrew tree and
+ the profile, systemd, and shell integration files used by Universal Blue's
+ Homebrew setup.
+ .
+ The Homebrew prefix is unpacked from /usr/share/homebrew.tar.zst on first
+ boot by the included systemd unit.

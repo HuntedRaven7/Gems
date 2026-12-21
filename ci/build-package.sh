@@ -48,7 +48,7 @@ if [[ -d "$backport_dir" ]] && compgen -G "${backport_dir}/*.deb" >/dev/null; th
 fi
 
 apt-get install -y --no-install-recommends \
-  apt-utils build-essential ca-certificates curl debhelper devscripts fakeroot lintian
+  apt-utils build-essential ca-certificates curl debhelper devscripts fakeroot lintian unzip
 gems_require apt-ftparchive dpkg-buildpackage lintian tar
 
 work="${REPO}/.build/work/${suite}/${package}"
@@ -57,7 +57,12 @@ outdir="${REPO}/.build/out/${suite}"
 rm -rf "$work"
 mkdir -p "$src" "$outdir"
 
-gems_fetch_github_archive "$package" "$src"
+fetch_script="${REPO}/packages/${package}/fetch.sh"
+if [[ -f "$fetch_script" ]]; then
+  "$fetch_script" "$src"
+else
+  gems_fetch_github_archive "$package" "$src"
+fi
 gems_copy_debian "$package" "$src"
 chmod -R a+rX "$src/debian"
 
@@ -135,5 +140,9 @@ lintian_args=(--fail-on error)
 if [[ "$package" == "voxtype" ]]; then
   # debhelper and the upstream conffiles file both register the same file.
   lintian_args+=(--suppress-tags duplicate-conffile)
+elif [[ "$package" == "homebrew" ]]; then
+  # The pinned brew-setup.service expects the tarball at this exact path.
+  # The fish vendor config is optional and harmless without fish installed.
+  lintian_args+=(--suppress-tags file-directly-in-usr-share,missing-dep-for-interpreter)
 fi
 lintian "${lintian_args[@]}" "${published[@]}"

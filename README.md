@@ -14,6 +14,8 @@ A signed APT repository of prebuilt Debian packages for packages that are useful
 | `voxtype` | <https://github.com/peteonrails/voxtype> | Upstream `packaging/debian/` is vendored verbatim at the pinned tag |
 | `uupd` | <https://github.com/ublue-os/uupd> | From the same upstream used by the referenced Arch repo |
 | `bootupd` | <https://github.com/coreos/bootupd> | Bootloader updater for bootc images |
+| `homebrew` | <https://github.com/Homebrew/brew> | Adapted from `Lumaeris/homebrew-arch`; pinned Universal Blue system files |
+| `brew-proxy` | <https://codeberg.org/HastD/brew-proxy> | Adapted from `Lumaeris/homebrew-arch` |
 
 `shim-signed` is intentionally not included: its signed binaries cannot be rebuilt from source and the official Debian packages are already available from Debian itself.
 
@@ -23,6 +25,7 @@ A signed APT repository of prebuilt Debian packages for packages that are useful
 sources.env              pinned upstream releases (Renovate-managed)
 ci/                      build, backport, validation, drift, and publish scripts
 packages/<name>/debian/  Debian packaging for each package
+packages/<name>/fetch.sh optional source fetch hook for non-release sources
 backports/manifest.json  dependency backports, with donor suites and targets
 backports/<name>/debian/ packaging for dependencies not shipped by Debian
 .github/workflows/       CI, publishing, and upstream drift workflows
@@ -102,5 +105,5 @@ GEMS_GPG_KEY="$(cat repo-private.asc)" bash ci/publish.sh artifacts public
 
 1. Pin its release in `sources.env` with a Renovate comment.
 2. Add it to `GEMS_PACKAGES` in `ci/config.sh` and the repo map there.
-3. Add `packages/<name>/debian/` with a changelog whose first version is `0.1-1` (the build rewrites it from the pin).
+3. Add `packages/<name>/debian/` with a changelog whose first version is `0.1-1` (the build rewrites it from the pin). Add `fetch.sh` when the source is not a single GitHub release archive.
 4. Run `bash ci/validate.sh` and a container build for each suite.
