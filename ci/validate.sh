@@ -13,6 +13,7 @@ fail() {
 for script in "${GEMS_ROOT}"/ci/*.sh; do
   bash -n "$script" || fail "shell syntax error in $script"
 done
+[[ -x "${GEMS_ROOT}/ci/cache-key.sh" ]] || fail "ci/cache-key.sh is not executable"
 
 gems_load_sources
 

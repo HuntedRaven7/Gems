@@ -1,0 +1,19 @@
+Source: ly
+Section: x11
+Priority: optional
+Maintainer: Gems Maintainers <gems@users.noreply.github.com>
+Build-Depends: debhelper-compat (= 13), libpam0g-dev, libxcb-xkb-dev
+Standards-Version: 4.7.0
+Rules-Requires-Root: no
+
+Package: ly
+Architecture: amd64
+Depends: ${misc:Depends}, ${shlibs:Depends}, libpam-runtime, xauth
+Recommends: brightnessctl, xserver-xorg
+Description: lightweight TUI display manager
+ Ly is a small display manager with a ncurses-like terminal interface. It
+ supports Linux and BSD, can launch X11 and Wayland sessions, and integrates
+ with systemd through ly@.service.
+ .
+ This package includes the Ly binary, systemd units, PAM configuration,
+ default configuration, languages, and custom-session examples.

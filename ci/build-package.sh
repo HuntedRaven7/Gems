@@ -48,8 +48,8 @@ if [[ -d "$backport_dir" ]] && compgen -G "${backport_dir}/*.deb" >/dev/null; th
 fi
 
 apt-get install -y --no-install-recommends \
-  apt-utils build-essential ca-certificates curl debhelper devscripts fakeroot lintian unzip
-gems_require apt-ftparchive dpkg-buildpackage lintian tar
+  apt-utils build-essential ca-certificates curl debhelper devscripts fakeroot git lintian unzip xz-utils
+gems_require apt-ftparchive dpkg-buildpackage lintian tar xz
 
 work="${REPO}/.build/work/${suite}/${package}"
 src="${work}/src"
@@ -104,12 +104,18 @@ if [[ -f "$toolchain_file" ]]; then
   rustup default "$toolchain"
 fi
 
-# GitHub runners cannot grant bubblewrap the namespaces this upstream test
-# needs. Hide the binary so the test takes its own documented skip path; the
-# companion "refused without bwrap" test still runs.
-if [[ "$package" == "voxtype" ]] && command -v bwrap >/dev/null 2>&1; then
-  bwrap_bin="$(command -v bwrap)"
-  mv "$bwrap_bin" "${bwrap_bin}.gems-disabled"
+if [[ "$package" == "voxtype" ]]; then
+  # GitHub runners cannot grant bubblewrap the namespaces this upstream test
+  # needs. Hide the binary so the test takes its own documented skip path; the
+  # companion "refused without bwrap" test still runs.
+  if command -v bwrap >/dev/null 2>&1; then
+    bwrap_bin="$(command -v bwrap)"
+    mv "$bwrap_bin" "${bwrap_bin}.gems-disabled"
+  fi
+
+  # meeting_recover asserts daemon state across process kills. Parallel tests
+  # make that timing-sensitive; libtest's thread count keeps it deterministic.
+  export RUST_TEST_THREADS=1
 fi
 
 build_opts=(-us -uc -b)

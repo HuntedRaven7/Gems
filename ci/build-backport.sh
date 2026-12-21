@@ -40,8 +40,8 @@ if [[ -d "$backport_dir" ]] && compgen -G "${backport_dir}/*.deb" >/dev/null; th
 fi
 
 apt-get install -y --no-install-recommends \
-  apt-utils build-essential ca-certificates curl debhelper devscripts dpkg-dev \
-  fakeroot jq lintian pkg-config
+  apt-utils build-essential ca-certificates curl debhelper devscripts dh-python \
+  dpkg-dev fakeroot jq lintian pkg-config
 gems_require apt-ftparchive dpkg-buildpackage dch jq curl tar
 
 entry="$(jq -c --arg name "$name" '.[] | select(.name == $name)' "$manifest")"
@@ -85,10 +85,22 @@ case "$mode" in
       exit 1
     fi
 
-    (cd "$work" && apt-get source "${source}=${version}")
-    extracted="$(find "$work" -mindepth 1 -maxdepth 1 -type d -name "${source}-*" | head -n1)"
+    # apt-get source resolves binary names first, which makes libxml2 pick
+    # stable's older libxml2.9 source. Fetch the exact donor .dsc instead.
+    pool_version="${version#*:}"
+    if [[ "$source" == lib?* ]]; then
+      pool_prefix="lib${source:3:1}"
+    else
+      pool_prefix="${source:0:1}"
+    fi
+    dsc="https://deb.debian.org/debian/pool/main/${pool_prefix}/${source}/${source}_${pool_version}.dsc"
+    (cd "$work" && dget -u "$dsc")
+
+    upstream_version="${pool_version%-*}"
+    extracted="$(find "$work" -mindepth 1 -maxdepth 1 -type d -name "${source}-${upstream_version}" | head -n1)"
     if [[ -z "$extracted" ]]; then
-      echo "gems: could not find extracted source for $source" >&2
+      echo "gems: expected ${source}-${upstream_version} from ${donor} (${version})" >&2
+      find "$work" -mindepth 1 -maxdepth 1 -type d -printf 'found: %f\n' >&2
       exit 1
     fi
     src="$extracted"
@@ -97,7 +109,8 @@ case "$mode" in
       dch -b -v "${version}+gems1" --force-distribution -D unstable \
         "Rebuild for the Gems repository (${suite})."
     )
-    apt-get build-dep -y --no-install-recommends "${source}=${version}"
+    mapfile -t build_deps < <(gems_build_depends "$src/debian/control")
+    apt-get install -y -t "$donor" --no-install-recommends "${build_deps[@]}"
     ;;
   upstream)
     repo="$(jq -r '.repo' <<<"$entry")"
@@ -128,7 +141,9 @@ esac
 
 (
   cd "$src"
-  dpkg-buildpackage -us -uc -b
+  # Build-Depends were installed from the donor control. Virtual packages such
+  # as debhelper-compat cannot be checked against the target suite's versions.
+  dpkg-buildpackage -us -uc -b -d
 )
 
 mapfile -t built < <(find "${src}/.." -maxdepth 1 -type f -name '*.deb' \

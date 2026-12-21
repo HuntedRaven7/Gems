@@ -81,9 +81,9 @@ gems_copy_debian() {
 gems_build_depends() {
   local control="$1"
   awk '
-    /^Build-Depends:/ {
+    /^Build-Depends(-Arch|-Indep)?:[[:space:]]*/ {
       in_field = 1
-      sub(/^Build-Depends:[[:space:]]*/, "")
+      sub(/^Build-Depends(-Arch|-Indep)?:[[:space:]]*/, "")
       printf "%s ", $0
       next
     }
@@ -92,7 +92,7 @@ gems_build_depends() {
       printf "%s ", $0
       next
     }
-    in_field { exit }
+    { in_field = 0 }
   ' "$control" \
     | tr ',' '\n' \
     | sed -E \
@@ -100,6 +100,8 @@ gems_build_depends() {
         -e 's/[[:space:]]*\|.*$//' \
         -e 's/[[:space:]]*\[[^]]*\][[:space:]]*//' \
         -e 's/[[:space:]]*\([^)]*\)[[:space:]]*//' \
+        -e 's/<[^>]*>//g' \
+        -e 's/:any$//' \
         -e 's/[[:space:]]+$//' \
     | sort -u \
     | grep -v -E '^(debhelper-compat|dh-sequence-[^ ]+)$'
