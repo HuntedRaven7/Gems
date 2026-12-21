@@ -94,7 +94,7 @@ case "$mode" in
       pool_prefix="${source:0:1}"
     fi
     dsc="https://deb.debian.org/debian/pool/main/${pool_prefix}/${source}/${source}_${pool_version}.dsc"
-    (cd "$work" && dget -u -d "$dsc")
+    (cd "$work" && dget -u "$dsc")
 
     upstream_version="${pool_version%-*}"
     extracted="$(find "$work" -mindepth 1 -maxdepth 1 -type d -name "${source}-${upstream_version}" | head -n1)"
