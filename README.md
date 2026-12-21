@@ -62,9 +62,13 @@ Current stable-only source backports are `gpgme1.0`, `ostree`, and `composefs`. 
 
    - Secret `GPG_KEY_DATA`: contents of `repo-private.asc`
    - Secret `GPG_KEY_PASSPHRASE`: only if the key has one
+   - Secret `USER_SITE_TOKEN`: token with write access to `HuntedRaven7/huntedraven7.github.io`
    - Variable `GPG_KEY_ID`: optional; defaults to the first secret key
+   - Variable `GEMS_PAGES_BASE_URL`: `https://quinn.tarxz.zip/gems`
+   - Variable `USER_SITE_REPO`: `HuntedRaven7/huntedraven7.github.io`
+   - Variable `USER_SITE_BRANCH`: `gems-artifacts`
 
-3. Set **Settings → Pages → Build and deployment → Source** to **GitHub Actions**. The `publish` job exports the public key as `repo.gpg` on every publish.
+3. `quinn.tarxz.zip` is configured as the custom domain of `huntedraven7.github.io`. Gems publishes artifacts to the `gems-artifacts` branch of that repo; the user-site workflow copies them to `public/gems` before its Astro build. No Pages setting change is needed here.
 
 4. Install the [Renovate GitHub app](https://docs.renovatebot.com/install-github-app/) for this repository. Renovate updates `sources.env`, toolchain pins, and GitHub Actions; it does not edit vendored packaging.
 
@@ -76,15 +80,15 @@ Never commit the private key. Delete `repo-private.asc` after storing it in GitH
 
 ```sh
 sudo install -m 0755 -d /etc/apt/keyrings
-curl -fsSL https://OWNER.github.io/REPO/repo.gpg \
+curl -fsSL https://quinn.tarxz.zip/gems/repo.gpg \
   | sudo gpg --dearmor -o /etc/apt/keyrings/gems.gpg
-echo "deb [signed-by=/etc/apt/keyrings/gems.gpg arch=amd64] https://OWNER.github.io/REPO stable main" \
+echo "deb [signed-by=/etc/apt/keyrings/gems.gpg arch=amd64] https://quinn.tarxz.zip/gems stable main" \
   | sudo tee /etc/apt/sources.list.d/gems.list
 sudo apt update
 sudo apt install bootc
 ```
 
-Replace `stable` with `testing` or `sid` as needed. `InRelease` is signed by the key exported to `repo.gpg`.
+Replace `stable` with `testing` or `sid` as needed. `InRelease` is signed by the key exported to `repo.gpg`. The repository is served from the user site at `https://quinn.tarxz.zip/gems`.
 
 ## Local builds
 

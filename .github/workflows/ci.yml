@@ -132,7 +132,19 @@ jobs:
           GEMS_GPG_KEY: ${{ secrets.GPG_KEY_DATA }}
           GEMS_GPG_KEY_ID: ${{ vars.GPG_KEY_ID }}
           GEMS_GPG_PASSPHRASE: ${{ secrets.GPG_KEY_PASSPHRASE }}
+          GEMS_PAGES_BASE_URL: ${{ vars.GEMS_PAGES_BASE_URL }}
         run: bash ci/publish.sh artifacts public
+      - name: Push artifacts to user site branch
+        env:
+          USER_SITE_TOKEN: ${{ secrets.USER_SITE_TOKEN }}
+          USER_SITE_REPO: ${{ vars.USER_SITE_REPO }}
+          USER_SITE_BRANCH: ${{ vars.USER_SITE_BRANCH }}
+        run: |
+          if [[ -z "$USER_SITE_TOKEN" ]]; then
+            echo "USER_SITE_TOKEN is required to publish to the user site" >&2
+            exit 1
+          fi
+          bash ci/publish-user-site.sh public
       - uses: actions/upload-pages-artifact@v3
         with:
           path: public

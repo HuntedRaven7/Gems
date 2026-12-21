@@ -94,7 +94,8 @@ done
 repository="${GITHUB_REPOSITORY:-owner/repo}"
 owner="${repository%%/*}"
 repo="${repository##*/}"
-page_url="https://${owner}.github.io/${repo}"
+page_url="${GEMS_PAGES_BASE_URL:-https://${owner}.github.io/${repo}}"
+page_url="${page_url%/}"
 
 cat > "$public/index.html" <<HTML
 <!doctype html>
