@@ -29,6 +29,7 @@ jobs:
     outputs:
       packages: ${{ steps.matrix.outputs.packages }}
       suites: ${{ steps.matrix.outputs.suites }}
+      backport_suites: ${{ steps.matrix.outputs.backport_suites }}
     steps:
       - uses: actions/checkout@v7
       - name: Build matrices
@@ -38,7 +39,9 @@ jobs:
             | jq -R -s 'split("\n")[:-1]')"
           suites="$(bash -c 'source ci/config.sh; printf "%s\n" "${GEMS_SUITES[@]}"' \
             | jq -R -s 'split("\n")[:-1]')"
+          backport_suites="$(jq -c '[.[].targets[]] | unique' backports/manifest.json)"
           echo "suites=$(jq -c '.' <<<"$suites")" >> "$GITHUB_OUTPUT"
+          echo "backport_suites=$backport_suites" >> "$GITHUB_OUTPUT"
           echo "packages=$(jq -c --argjson suites "$suites" '[.[] as $p | $suites[] | {package: $p, suite: .}]' <<<"$packages")" >> "$GITHUB_OUTPUT"
 
   backport:
@@ -48,7 +51,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: ${{ fromJSON(needs.matrix.outputs.suites) }}
+        suite: ${{ fromJSON(needs.matrix.outputs.backport_suites) }}
     steps:
       - uses: actions/checkout@v7
       - name: Select container image
@@ -137,7 +140,7 @@ jobs:
           path: .build/out/${{ matrix.suite }}
           key: ${{ steps.key.outputs.key }}
       - name: Download backports for ${{ matrix.suite }}
-        if: steps.restore.outputs.cache-hit != 'true'
+        if: steps.restore.outputs.cache-hit != 'true' && contains(fromJSON(needs.matrix.outputs.backport_suites), matrix.suite)
         uses: actions/download-artifact@v8
         with:
           name: backports-${{ matrix.suite }}
