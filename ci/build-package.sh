@@ -20,6 +20,12 @@ suite="$2"
 export DEBFULLNAME="Gems Maintainers"
 export DEBEMAIL="gems@users.noreply.github.com"
 
+# Ubuntu debhelper renames automatic dbgsym packages to .ddeb while
+# dpkg-genbuildinfo still expects .deb. Debug symbols are not published.
+if [[ "$(gems_distro "${2:-}")" == ubuntu ]]; then
+  export DEB_BUILD_OPTIONS="${DEB_BUILD_OPTIONS:-} noautodbgsym"
+fi
+
 if [[ ! " ${GEMS_PACKAGES[*]} " == *" ${package} "* ]]; then
   echo "gems: unknown package $package" >&2
   exit 2
@@ -105,6 +111,12 @@ if [[ -f "$toolchain_file" ]]; then
 fi
 
 if [[ "$package" == "voxtype" ]]; then
+  # Ubuntu 26.10's dbus-user-session uses dbus-broker and does not pull in
+  # dbus-daemon, so dbus-run-session is missing for the upstream tray tests.
+  if ! command -v dbus-run-session >/dev/null 2>&1; then
+    apt-get install -y --no-install-recommends dbus-daemon
+  fi
+
   # GitHub runners cannot grant bubblewrap the namespaces this upstream test
   # needs. Hide the binary so the test takes its own documented skip path; the
   # companion "refused without bwrap" test still runs.
@@ -116,6 +128,18 @@ if [[ "$package" == "voxtype" ]]; then
   # meeting_recover asserts daemon state across process kills. Parallel tests
   # make that timing-sensitive; libtest's thread count keeps it deterministic.
   export RUST_TEST_THREADS=1
+fi
+
+if [[ "$package" == "bootupd" ]]; then
+  # Ubuntu 26.10's /usr/bin/true and /usr/bin/false are uutils multicall
+  # binaries that reject being invoked via a symlink named grub2-install,
+  # which the upstream test does. Prefer GNU's single-purpose binaries.
+  if command -v gnutrue >/dev/null 2>&1 && command -v gnufalse >/dev/null 2>&1; then
+    shim_dir="$(mktemp -d)"
+    ln -s "$(command -v gnutrue)" "${shim_dir}/true"
+    ln -s "$(command -v gnufalse)" "${shim_dir}/false"
+    export PATH="${shim_dir}:${PATH}"
+  fi
 fi
 
 build_opts=(-us -uc -b)

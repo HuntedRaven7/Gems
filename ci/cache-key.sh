@@ -12,17 +12,25 @@ gems_load_sources
 kind="$1"
 
 backport_versions() {
-  local suite="$1" name var source version
+  local suite="$1" name var source version distro donor entry_donor donor_distro
   jq -r --arg suite "$suite" \
-    '.[] | select(.targets | index($suite) != null) | [.name, (.version_var // "-"), (.source // "-")] | join("|")' \
+    '.[] | select(.targets | index($suite) != null) | [.name, (.version_var // "-"), (.source // "-"), (.donor // "-"), (.donor_distro // "debian")] | join("|")' \
     "${GEMS_ROOT}/backports/manifest.json" \
-    | while IFS='|' read -r name var source; do
+    | while IFS='|' read -r name var source entry_donor donor_distro; do
         [[ "$var" == "-" ]] && var=""
         [[ "$source" == "-" ]] && source=""
+        [[ "$entry_donor" == "-" ]] && entry_donor=""
+        if [[ -n "$entry_donor" ]]; then
+          donor="$entry_donor"
+          distro="$donor_distro"
+        else
+          donor="$(gems_donor "$suite")"
+          distro="$(gems_distro "$suite")"
+        fi
         if [[ -n "$var" ]]; then
           version="${!var:-}"
         else
-          version="$(gems_donor_version "$source" "sid")"
+          version="$(gems_donor_version "$source" "$donor" "$distro")"
         fi
         printf '%s=%s\n' "$name" "$version"
       done
@@ -61,7 +69,7 @@ case "$kind" in
     done < <(jq -r --arg suite "$suite" \
       '.[] | select(.targets | index($suite) != null) | .name' \
       "${GEMS_ROOT}/backports/manifest.json")
-    prefix="gems-v${GEMS_CACHE_SCHEMA}-backport-$(safe "$suite")"
+    prefix="gems-v${GEMS_CACHE_SCHEMA}-backport-$(safe "$(gems_distro "$suite")")-$(safe "$suite")"
     ;;
   package)
     name="$2"
@@ -71,7 +79,7 @@ case "$kind" in
     VERSIONS="$(backport_versions "$suite")"
     paths=("$GEMS_ROOT/ci" "$GEMS_ROOT/backports/manifest.json" \
       "$GEMS_ROOT/sources.env" "$GEMS_ROOT/packages/${name}")
-    prefix="gems-v${GEMS_CACHE_SCHEMA}-package-$(safe "$name")-$(safe "$suite")-$(safe "$pin")"
+    prefix="gems-v${GEMS_CACHE_SCHEMA}-package-$(safe "$name")-$(safe "$(gems_distro "$suite")")-$(safe "$suite")-$(safe "$pin")"
     ;;
   *)
     echo "usage: $0 backport SUITE | package NAME SUITE" >&2

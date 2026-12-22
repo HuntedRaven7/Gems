@@ -57,7 +57,8 @@ if [[ -f "${GEMS_ROOT}/backports/manifest.json" ]]; then
 fi
 
 for suite in "${GEMS_SUITES[@]}"; do
-  [[ "$suite" =~ ^(stable|testing|sid)$ ]] || fail "unexpected suite $suite"
+  [[ "$suite" =~ ^(stable|testing|sid|resolute|stonking)$ ]] \
+    || fail "unexpected suite $suite"
 done
 
 if [[ -f "${GEMS_ROOT}/backports/manifest.json" ]]; then

@@ -15,18 +15,55 @@ gems_require() {
 }
 
 gems_donor_version() {
-  local source="$1" donor="$2"
-  local index="/tmp/gems-sources-${donor}.txt"
+  local source="$1" donor="$2" distro="${3:-debian}"
+  local index="/tmp/gems-sources-${distro}-${donor}.txt"
   gems_require curl xz
   if [[ ! -f "$index" ]]; then
-    curl -fsSL --retry 3 --retry-delay 2 \
-      "https://deb.debian.org/debian/dists/${donor}/main/source/Sources.xz" \
-      | xz -dc > "$index"
+    if [[ "$distro" == ubuntu ]]; then
+      for component in main universe; do
+        curl -fsSL --retry 3 --retry-delay 2 \
+          "https://archive.ubuntu.com/ubuntu/dists/${donor}/${component}/source/Sources.xz"
+      done | xz -dc > "$index"
+    else
+      curl -fsSL --retry 3 --retry-delay 2 \
+        "https://deb.debian.org/debian/dists/${donor}/main/source/Sources.xz" \
+        | xz -dc > "$index"
+    fi
   fi
   awk -v pkg="$source" '
     /^Package:/ { found = ($2 == pkg) }
     found && /^Version:/ { print $2 }
   ' "$index" | sort -uV | tail -n1
+}
+
+gems_dsc_url() {
+  local source="$1" version="$2" distro="${3:-debian}"
+  local pool_version="${version#*:}" pool_prefix base
+  if [[ "$source" == lib?* ]]; then
+    pool_prefix="lib${source:3:1}"
+  else
+    pool_prefix="${source:0:1}"
+  fi
+  if [[ "$distro" == ubuntu ]]; then
+    base="https://archive.ubuntu.com/ubuntu/pool/main"
+  else
+    base="https://deb.debian.org/debian/pool/main"
+  fi
+  printf '%s/%s/%s/%s_%s.dsc' "$base" "$pool_prefix" "$source" "$source" "$pool_version"
+}
+
+gems_donor_sources() {
+  local donor="$1" distro="${2:-debian}"
+  # The exact source is fetched over HTTPS from the pool. The apt repo is only
+  # used for build dependencies, so trusted=yes avoids cross-distro keyring
+  # errors in disposable Ubuntu containers.
+  if [[ "$distro" == ubuntu ]]; then
+    printf 'deb [trusted=yes] http://archive.ubuntu.com/ubuntu %s main universe\n' "$donor"
+    printf 'deb-src [trusted=yes] http://archive.ubuntu.com/ubuntu %s main universe\n' "$donor"
+  else
+    printf 'deb [trusted=yes] http://deb.debian.org/debian %s main\n' "$donor"
+    printf 'deb-src [trusted=yes] http://deb.debian.org/debian %s main\n' "$donor"
+  fi
 }
 
 gems_load_sources() {
@@ -52,7 +89,12 @@ gems_package_repo() {
 }
 
 gems_suite_codename() {
-  local suite="$1"
+  local suite="$1" mapped
+  mapped="${GEMS_CODENAMES[$suite]:-}"
+  if [[ -n "$mapped" ]]; then
+    printf '%s\n' "$mapped"
+    return 0
+  fi
   gems_require curl
   local release
   release="$(curl -fsSL --retry 3 --retry-delay 2 \

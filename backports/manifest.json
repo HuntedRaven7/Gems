@@ -75,7 +75,7 @@
     "donor": "sid",
     "source": "wlroots",
     "cflags_append": "-Wno-error=switch",
-    "targets": ["stable"]
+    "targets": ["stable", "resolute"]
   },
   {
     "name": "ostree",
@@ -96,7 +96,7 @@
     "mode": "debian-source",
     "donor": "sid",
     "source": "cpptrace",
-    "targets": ["stable"]
+    "targets": ["stable", "resolute"]
   },
   {
     "name": "gtk4-layer-shell",

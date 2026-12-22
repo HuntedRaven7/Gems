@@ -29,6 +29,7 @@ jobs:
     outputs:
       packages: ${{ steps.matrix.outputs.packages }}
       suites: ${{ steps.matrix.outputs.suites }}
+      backport_suites: ${{ steps.matrix.outputs.backport_suites }}
     steps:
       - uses: actions/checkout@v7
       - name: Build matrices
@@ -38,7 +39,9 @@ jobs:
             | jq -R -s 'split("\n")[:-1]')"
           suites="$(bash -c 'source ci/config.sh; printf "%s\n" "${GEMS_SUITES[@]}"' \
             | jq -R -s 'split("\n")[:-1]')"
+          backport_suites="$(jq -c '[.[].targets[]] | unique' backports/manifest.json)"
           echo "suites=$(jq -c '.' <<<"$suites")" >> "$GITHUB_OUTPUT"
+          echo "backport_suites=$backport_suites" >> "$GITHUB_OUTPUT"
           echo "packages=$(jq -c --argjson suites "$suites" '[.[] as $p | $suites[] | {package: $p, suite: .}]' <<<"$packages")" >> "$GITHUB_OUTPUT"
 
   backport:
@@ -48,9 +51,17 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: ${{ fromJSON(needs.matrix.outputs.suites) }}
+        suite: ${{ fromJSON(needs.matrix.outputs.backport_suites) }}
     steps:
       - uses: actions/checkout@v7
+      - name: Select container image
+        id: image
+        env:
+          SUITE: ${{ matrix.suite }}
+        run: |
+          image="$(bash -c 'source ci/config.sh; gems_image "$SUITE"')"
+          echo "image=$image" >> "$GITHUB_OUTPUT"
+          mkdir -p ".build/backports/${SUITE}"
       - name: Compute backport cache key
         id: key
         env:
@@ -72,11 +83,21 @@ jobs:
           set -e
           while IFS= read -r name; do
             docker run --rm -v "$PWD:/repo" -w /repo -e REPO=/repo \
-              "debian:${SUITE}" bash ci/build-backport.sh "$name" "$SUITE"
+              "${{ steps.image.outputs.image }}" bash ci/build-backport.sh "$name" "$SUITE"
           done < <(jq -r --arg suite "$SUITE" \
             '.[] | select(.targets | index($suite) != null) | .name' backports/manifest.json)
+      - name: Check backport output
+        id: output
+        env:
+          SUITE: ${{ matrix.suite }}
+        run: |
+          if compgen -G ".build/backports/${SUITE}/*.deb" > /dev/null; then
+            echo "has=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "has=false" >> "$GITHUB_OUTPUT"
+          fi
       - name: Save backport cache
-        if: steps.restore.outputs.cache-hit != 'true' && (github.ref == 'refs/heads/main' || vars.GEMS_CACHE_WRITE_ON_PR == 'true')
+        if: steps.restore.outputs.cache-hit != 'true' && steps.output.outputs.has == 'true' && (github.ref == 'refs/heads/main' || vars.GEMS_CACHE_WRITE_ON_PR == 'true')
         uses: actions/cache/save@v6
         with:
           path: .build/backports/${{ matrix.suite }}
@@ -85,7 +106,7 @@ jobs:
         with:
           name: backports-${{ matrix.suite }}
           path: .build/backports/${{ matrix.suite }}/*.deb
-          if-no-files-found: error
+          if-no-files-found: ignore
 
   package:
     needs: [validate, matrix, backport]
@@ -97,6 +118,13 @@ jobs:
         include: ${{ fromJSON(needs.matrix.outputs.packages) }}
     steps:
       - uses: actions/checkout@v7
+      - name: Select container image
+        id: image
+        env:
+          SUITE: ${{ matrix.suite }}
+        run: |
+          image="$(bash -c 'source ci/config.sh; gems_image "$SUITE"')"
+          echo "image=$image" >> "$GITHUB_OUTPUT"
       - name: Compute package cache key
         id: key
         env:
@@ -112,11 +140,12 @@ jobs:
           path: .build/out/${{ matrix.suite }}
           key: ${{ steps.key.outputs.key }}
       - name: Download backports for ${{ matrix.suite }}
-        if: steps.restore.outputs.cache-hit != 'true'
+        if: steps.restore.outputs.cache-hit != 'true' && contains(fromJSON(needs.matrix.outputs.backport_suites), matrix.suite)
         uses: actions/download-artifact@v8
         with:
           name: backports-${{ matrix.suite }}
           path: .build/backports/${{ matrix.suite }}
+          if-no-files-found: ignore
       - name: Build ${{ matrix.package }} for ${{ matrix.suite }}
         if: steps.restore.outputs.cache-hit != 'true'
         env:
@@ -124,7 +153,7 @@ jobs:
           PACKAGE: ${{ matrix.package }}
         run: |
           docker run --rm -v "$PWD:/repo" -w /repo -e REPO=/repo \
-            "debian:${SUITE}" bash ci/build-package.sh "$PACKAGE" "$SUITE"
+            "${{ steps.image.outputs.image }}" bash ci/build-package.sh "$PACKAGE" "$SUITE"
       - name: Save package cache
         if: steps.restore.outputs.cache-hit != 'true' && (github.ref == 'refs/heads/main' || vars.GEMS_CACHE_WRITE_ON_PR == 'true')
         uses: actions/cache/save@v6
@@ -172,6 +201,18 @@ jobs:
         with:
           pattern: '*sid*'
           path: artifacts/sid
+          merge-multiple: true
+      - name: Download resolute artifacts
+        uses: actions/download-artifact@v8
+        with:
+          pattern: '*resolute*'
+          path: artifacts/resolute
+          merge-multiple: true
+      - name: Download stonking artifacts
+        uses: actions/download-artifact@v8
+        with:
+          pattern: '*stonking*'
+          path: artifacts/stonking
           merge-multiple: true
       - name: Generate and sign APT repository
         env:
