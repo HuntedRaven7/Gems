@@ -20,8 +20,6 @@ A signed APT repository of prebuilt Debian packages for packages that are useful
 | `homebrew` | <https://github.com/Homebrew/brew> | Adapted from `Lumaeris/homebrew-arch`; pinned Universal Blue system files |
 | `brew-proxy` | <https://codeberg.org/HastD/brew-proxy> | Adapted from `Lumaeris/homebrew-arch` |
 
-`shim-signed` is intentionally not included: its signed binaries cannot be rebuilt from source and the official Debian packages are already available from Debian itself.
-
 ## Repository layout
 
 ```text
@@ -59,34 +57,6 @@ Ubuntu 26.04 (`resolute`) needs only `wlroots` and `cpptrace` backports from Deb
 ## Upstream drift
 
 [`ci/drift.sh`](ci/drift.sh) runs daily. It compares `packages/voxtype/debian/` against both the pinned upstream tag and upstream `dev`, then creates or updates a single `[drift] voxtype Debian packaging` issue. Drift never fails CI; the vendored files must stay byte-for-byte identical to the pinned tag, so upstream changes are reviewed as pins move.
-
-## First-time setup
-
-1. Generate a signing key dedicated to this repository:
-
-   ```sh
-   gpg --quick-generate-key "Gems Repository <gems@users.noreply.github.com>" ed25519 sign never
-   gpg --armor --export-secret-keys "Gems Repository" > repo-private.asc
-   ```
-
-2. Add GitHub repository secrets and variables:
-
-   - Secret `GPG_KEY_DATA`: contents of `repo-private.asc`
-   - Secret `GPG_KEY_PASSPHRASE`: only if the key has one
-   - Secret `USER_SITE_TOKEN`: token with write access to `HuntedRaven7/huntedraven7.github.io`
-   - Variable `GPG_KEY_ID`: optional; defaults to the first secret key
-   - Variable `GEMS_PAGES_BASE_URL`: `https://quinn.tarxz.zip/gems`
-   - Variable `USER_SITE_REPO`: `HuntedRaven7/huntedraven7.github.io`
-   - Variable `USER_SITE_BRANCH`: `gems-artifacts`
-   - Variable `GEMS_CACHE_WRITE_ON_PR`: `true` during PR testing, `false` after merge
-
-3. `quinn.tarxz.zip` is configured as the custom domain of `huntedraven7.github.io`. Gems publishes artifacts to the `gems-artifacts` branch of that repo; the user-site workflow copies them to `public/gems` before its Astro build. No Pages setting change is needed here.
-
-4. Install the [Renovate GitHub app](https://docs.renovatebot.com/install-github-app/) for this repository. Renovate updates `sources.env`, toolchain pins, and GitHub Actions; it does not edit vendored packaging.
-
-5. Optionally create the `drift` label; the drift workflow creates it if missing.
-
-Never commit the private key. Delete `repo-private.asc` after storing it in GitHub secrets.
 
 ## Using the repository
 
