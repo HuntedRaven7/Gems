@@ -8,6 +8,9 @@ repo="${USER_SITE_REPO:-HuntedRaven7/huntedraven7.github.io}"
 branch="${USER_SITE_BRANCH:-gems-artifacts}"
 token="${USER_SITE_TOKEN:-}"
 remote="${USER_SITE_URL:-https://x-access-token:${token}@github.com/${repo}.git}"
+# Attribute artifact commits to the repository owner's GitHub account.
+git_user_name="${GEMS_GIT_USER_NAME:-Quinn!}"
+git_user_email="${GEMS_GIT_USER_EMAIL:-128195750+HuntedRaven7@users.noreply.github.com}"
 
 [[ -d "$artifact_dir" ]] || { echo "publish-user-site: no directory $artifact_dir" >&2; exit 1; }
 
@@ -32,8 +35,8 @@ if git -C "$tmp/site" diff --cached --quiet; then
 fi
 
 git -C "$tmp/site" \
-  -c user.name="Gems CI" \
-  -c user.email="gems@users.noreply.github.com" \
+  -c user.name="$git_user_name" \
+  -c user.email="$git_user_email" \
   commit -q -m "Update Gems APT artifacts"
 git -C "$tmp/site" push --force --quiet origin "HEAD:${branch}"
 echo "publish-user-site: pushed artifacts to ${repo}:${branch}"
