@@ -1,0 +1,61 @@
+# Maintainer: Gems Maintainers <gems@users.noreply.github.com>
+# Adapted from the AUR `bootc` PKGBUILD by Joost Molenaar <jjm@j0057.nl>
+# (https://aur.archlinux.org/packages/bootc), pinned to Gems' sources.env.
+# AUR tracks 1.17.7; Gems pins BOOTC_VERSION=v1.17.6.
+
+pkgname=bootc
+pkgver=1.17.6
+pkgrel=1
+pkgdesc='Boot and upgrade via container images'
+url='https://github.com/bootc-dev/bootc'
+license=('Apache-2.0 OR MIT')
+arch=('x86_64')
+depends=(
+  'bash'
+  'composefs'
+  'gcc-libs'
+  'glib2'
+  'glibc'
+  'openssl'
+  'ostree'
+  'skopeo'
+  'systemd'
+  'zlib'
+  'zstd'
+)
+makedepends=(
+  'cargo'
+  'go-md2man'
+)
+source=("https://github.com/bootc-dev/bootc/releases/download/v${pkgver}/bootc-${pkgver}.tar.zstd")
+sha256sums=('f32959757c347ef8042361cae44cef6839856d01851ddead57ee07d1ac58b7f8')
+
+prepare() {
+  cd "${pkgname}-${pkgver}"
+  cargo fetch --locked --target "$(rustc -vV | sed -n 's/host: //p')"
+}
+
+build() {
+  cd "${pkgname}-${pkgver}"
+  export CARGO_TARGET_DIR=target
+  # Arch's official repos do not ship libselinux, so disable the default
+  # `selinux` feature as upstream documents for non-SELinux distributions
+  # (same flags as Gems' Debian packaging), keeping install-to-disk and
+  # the pre-6.15 composefs support enabled.
+  local cargo_opts=(--frozen --no-default-features --features 'install-to-disk pre-6.15')
+  cargo build "${cargo_opts[@]}" --release
+  cargo run --frozen --package xtask -- manpages -- --no-default-features --features install-to-disk,pre-6.15
+}
+
+check() {
+  cd "${pkgname}-${pkgver}"
+  cargo test --frozen --no-default-features --features 'install-to-disk pre-6.15'
+}
+
+package() {
+  make -C "${pkgname}-${pkgver}" DESTDIR="${pkgdir}" install
+
+  install -Dm644 "${pkgname}-${pkgver}/README.md" -t "${pkgdir}/usr/share/doc/${pkgname}"
+  install -Dm644 "${pkgname}-${pkgver}/LICENSE-APACHE" -t "${pkgdir}/usr/share/licenses/${pkgname}"
+  install -Dm644 "${pkgname}-${pkgver}/LICENSE-MIT" -t "${pkgdir}/usr/share/licenses/${pkgname}"
+}
