@@ -1,61 +1,62 @@
-# Maintainer: Gems Maintainers <gems@users.noreply.github.com>
-# Adapted from the AUR `bootc` PKGBUILD by Joost Molenaar <jjm@j0057.nl>
-# (https://aur.archlinux.org/packages/bootc), pinned to Gems' sources.env.
-# AUR tracks 1.17.7; Gems pins BOOTC_VERSION=v1.17.6.
-
+# Maintainer: Hec <hec@heccraft.com>
+# Adapted for Gems from https://github.com/hecknt/arch-bootc-pkgs (pkgs/bootc/PKGBUILD).
+# Gems Maintainers <gems@users.noreply.github.com>
 pkgname=bootc
-pkgver=1.17.6
+pkgver=1.17.6 # renovate: datasource=github-releases depName=bootc-dev/bootc
 pkgrel=1
-pkgdesc='Boot and upgrade via container images'
-url='https://github.com/bootc-dev/bootc'
-license=('Apache-2.0 OR MIT')
-arch=('x86_64')
-depends=(
-  'bash'
-  'composefs'
-  'gcc-libs'
-  'glib2'
-  'glibc'
-  'openssl'
-  'ostree'
-  'skopeo'
-  'systemd'
-  'zlib'
-  'zstd'
-)
-makedepends=(
-  'cargo'
-  'go-md2man'
-)
-source=("https://github.com/bootc-dev/bootc/releases/download/v${pkgver}/bootc-${pkgver}.tar.zstd")
-sha256sums=('f32959757c347ef8042361cae44cef6839856d01851ddead57ee07d1ac58b7f8')
+pkgdesc="Boot and upgrade via container images"
+arch=('x86_64' 'aarch64')
+url="https://github.com/bootc-dev/$pkgname"
+license=('MIT OR Apache-2.0')
+depends=(bash
+  gcc-libs
+  glib2
+  glibc
+  openssl-3
+  ostree
+  skopeo
+  zlib
+  zstd)
+makedepends=(cargo
+  go-md2man
+  git)
+source=("git+$url.git#tag=v$pkgver")
+sha256sums=('41778f6e62e8db8424a812a6b5ce4ebd7f6f44f6db583ef322e2a503fb540359')
+
+# Arch Linux doesn't have libselinux, so we need to explicitly disable its usage in bootc's build
+_cargo_options=(--no-default-features --features install-to-disk)
 
 prepare() {
-  cd "${pkgname}-${pkgver}"
+  cd "$pkgname"
   cargo fetch --locked --target "$(rustc -vV | sed -n 's/host: //p')"
 }
 
 build() {
-  cd "${pkgname}-${pkgver}"
+  cd "$pkgname"
   export CARGO_TARGET_DIR=target
-  # Arch's official repos do not ship libselinux, so disable the default
-  # `selinux` feature as upstream documents for non-SELinux distributions
-  # (same flags as Gems' Debian packaging), keeping install-to-disk and
-  # the pre-6.15 composefs support enabled.
-  local cargo_opts=(--frozen --no-default-features --features 'install-to-disk pre-6.15')
-  cargo build "${cargo_opts[@]}" --release
-  cargo run --frozen --package xtask -- manpages -- --no-default-features --features install-to-disk,pre-6.15
+  PKG_CONFIG_PATH=/usr/lib/openssl-3/pkgconfig \
+    make bin CARGO_OPTIONS="${_cargo_options[*]}"
 }
 
 check() {
-  cd "${pkgname}-${pkgver}"
-  cargo test --frozen --no-default-features --features 'install-to-disk pre-6.15'
+  export RUST_BACKTRACE=1
+  cd $pkgname
+  PKG_CONFIG_PATH=/usr/lib/openssl-3/pkgconfig \
+    cargo test --frozen ${_cargo_options[*]}
 }
 
 package() {
-  make -C "${pkgname}-${pkgver}" DESTDIR="${pkgdir}" install
+  cd "$pkgname"
+  ./target/release/bootc completion bash > bootc.bash
+  ./target/release/bootc completion zsh > bootc.zsh
+  ./target/release/bootc completion fish > bootc.fish
+  ./target/release/bootc completion elvish > bootc.elv
+  install -Dm0644 bootc.bash "$pkgdir/usr/share/bash-completion/completions/bootc"
+  install -Dm0644 bootc.zsh "$pkgdir/usr/share/zsh/site-functions/_bootc"
+  install -Dm0644 bootc.fish "$pkgdir/usr/share/fish/vendor_completions.d/bootc.fish"
+  install -Dm0644 bootc.elv "$pkgdir/usr/share/elvish/lib/bootc.elv"
 
-  install -Dm644 "${pkgname}-${pkgver}/README.md" -t "${pkgdir}/usr/share/doc/${pkgname}"
-  install -Dm644 "${pkgname}-${pkgver}/LICENSE-APACHE" -t "${pkgdir}/usr/share/licenses/${pkgname}"
-  install -Dm644 "${pkgname}-${pkgver}/LICENSE-MIT" -t "${pkgdir}/usr/share/licenses/${pkgname}"
+  install -Dm644 "LICENSE-APACHE" "$pkgdir/usr/share/licenses/$pkgname/LICENSE-APACHE"
+  install -Dm644 "LICENSE-MIT" "$pkgdir/usr/share/licenses/$pkgname/LICENSE-MIT"
+  make DESTDIR="$pkgdir/" install-all CARGO_OPTIONS="${_cargo_options[*]}"
 }

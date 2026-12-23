@@ -1,51 +1,29 @@
-# Maintainer: Gems Maintainers <gems@users.noreply.github.com>
-# Adapted from the AUR `uupd` PKGBUILD by Hec <hec@heccraft.com>
-# (https://aur.archlinux.org/packages/uupd), updated past AUR's 1.4.0
-# to Gems' sources.env pin UUPD_VERSION=v1.5.10.
-
+# Maintainer: Hec <hec@heccraft.com>
+# Adapted for Gems from https://github.com/hecknt/arch-bootc-pkgs (pkgs/uupd/PKGBUILD).
+# Gems Maintainers <gems@users.noreply.github.com>
 pkgname=uupd
-pkgver=1.5.10
+pkgver=1.5.10 # renovate: datasource=github-releases depName=ublue-os/uupd
 pkgrel=1
-pkgdesc='Centralized update service/checker made for Universal Blue'
+pkgdesc="Centralized update service/checker made for Universal Blue"
 arch=('x86_64' 'aarch64')
-url="https://github.com/ublue-os/${pkgname}"
+url="https://github.com/ublue-os/$pkgname"
 license=('Apache-2.0')
-depends=(
-  'libnotify'
-  'systemd'
-)
-makedepends=(
-  'go'
-  'make'
-)
-optdepends=(
-  'bootc: bootc-based host updates'
-  'distrobox: container updates'
-  'flatpak: Flatpak updates'
-  'fwupd: firmware updates'
-  'podman: image checks'
-  'polkit: unprivileged activation'
-  'skopeo: image checks'
-)
-source=("https://github.com/ublue-os/${pkgname}/archive/refs/tags/v${pkgver}.tar.gz")
+depends=(libnotify
+  systemd)
+makedepends=(go
+  make)
+optdepends=(bootc
+  distrobox
+  flatpak)
+source=(https://github.com/ublue-os/$pkgname/archive/refs/tags/v$pkgver.tar.gz)
 sha256sums=('2c88916eaf30d71200f8183be55f88a45363bf8301d01d1ce8f27b1da73df04d')
 
 build() {
-  cd "${pkgname}-${pkgver}"
-  make build VERSION="${pkgver}"
+  cd "$pkgname-$pkgver"
+  make build CGO_ENABLED=1 VERSION=${pkgver}
 }
 
 package() {
-  cd "${pkgname}-${pkgver}"
-  # Makefile installs the binary, systemd units (including uupd-manual.service),
-  # polkit rule, and /usr/lib/uupd/config.json.
-  make install VERSION="${pkgver}" DESTDIR="${pkgdir}"
-
-  ./output/uupd completion bash > uupd.bash
-  ./output/uupd completion zsh > uupd.zsh
-  ./output/uupd completion fish > uupd.fish
-  install -Dm644 uupd.bash "${pkgdir}/usr/share/bash-completion/completions/uupd"
-  install -Dm644 uupd.zsh "${pkgdir}/usr/share/zsh/site-functions/_uupd"
-  install -Dm644 uupd.fish "${pkgdir}/usr/share/fish/vendor_completions.d/uupd.fish"
-  install -Dm644 LICENSE "${pkgdir}/usr/share/licenses/${pkgname}/LICENSE"
+  cd "$pkgname-$pkgver"
+  make DESTDIR=${pkgdir} install
 }
