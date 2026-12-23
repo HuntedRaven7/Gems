@@ -174,5 +174,8 @@ elif [[ "$package" == "homebrew" ]]; then
   # The pinned brew-setup.service expects the tarball at this exact path.
   # The fish vendor config is optional and harmless without fish installed.
   lintian_args+=(--suppress-tags file-directly-in-usr-share,missing-dep-for-interpreter)
+elif [[ "$package" == "mise" ]]; then
+  # Upstream statically links libyaml into the Rust binary.
+  lintian_args+=(--suppress-tags embedded-library)
 fi
 lintian "${lintian_args[@]}" "${published[@]}"

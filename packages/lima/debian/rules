@@ -7,7 +7,7 @@ VERSION = $(shell dpkg-parsechangelog -SVersion | sed 's/-[^-]*$$//')
 	dh $@
 
 override_dh_auto_clean:
-	$(MAKE) clean
+	$(MAKE) clean VERSION=$(VERSION)
 
 override_dh_auto_build:
 	$(MAKE) native VERSION=$(VERSION)
