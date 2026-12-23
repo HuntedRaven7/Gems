@@ -20,9 +20,9 @@ Depends: ${python3:Depends},
          podman,
          skopeo,
          cryptsetup-bin,
-         util-linux,
+         util-linux (>= 2.38),
          openssl,
-         coreutils,
+         coreutils (>= 9.1),
          sudo
 Description: Archinstall-style TUI installer for bootc composefs images
  debknife boots from a Debian 13 live ISO, checks a bootc-compatible container

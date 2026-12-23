@@ -132,6 +132,9 @@ gems_copy_debian() {
     echo "gems: missing packaging directory $debian_dir" >&2
     return 1
   fi
+  # Some upstream release archives ship their own debian/ directory. Replace
+  # it outright so $src/debian contains only this repository's packaging.
+  rm -rf "$src/debian"
   cp -a "$debian_dir" "$src/debian"
 }
 
