@@ -97,7 +97,20 @@ case "$mode" in
     # stable's older libxml2.9 source. Fetch the exact donor .dsc instead.
     pool_version="${version#*:}"
     dsc="$(gems_dsc_url "$source" "$version" "$distro")"
-    (cd "$work" && dget -u "$dsc")
+    # dget uses plain curl, so a transient TLS hiccup on deb.debian.org can
+    # otherwise fail the entire backport suite without a retry.
+    for attempt in 1 2 3; do
+      if (cd "$work" && dget -u "$dsc"); then
+        break
+      fi
+      if ((attempt == 3)); then
+        exit 1
+      fi
+      echo "gems: retrying dget for $dsc after attempt $attempt" >&2
+      rm -rf "$work"
+      mkdir -p "$work"
+      sleep 2
+    done
 
     upstream_version="${pool_version%-*}"
     extracted="$(find "$work" -mindepth 1 -maxdepth 1 -type d -name "${source}-${upstream_version}" | head -n1)"
