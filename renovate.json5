@@ -49,5 +49,6 @@
     },
   ],
   labels: ["dependencies"],
-  schedule: ["before 6am on monday"],
+  schedule: ["0 4 * * *"],
+  timezone: "UTC",
 }

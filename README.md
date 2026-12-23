@@ -18,6 +18,8 @@ A signed APT repository of prebuilt Debian packages for packages that are useful
 | `uupd` | <https://github.com/ublue-os/uupd> | From the same upstream used by the referenced Arch repo |
 | `bootupd` | <https://github.com/coreos/bootupd> | Bootloader updater for bootc images |
 | `debknife` | <https://github.com/HuntedRaven7/debknife> | Archinstall-style TUI installer for bootc composefs images |
+| `mise` | <https://github.com/jdx/mise> | Dev tools, env vars, and tasks in one CLI |
+| `lima` | <https://github.com/lima-vm/lima> | Linux virtual machines with containerd and nerdctl |
 | `homebrew` | <https://github.com/Homebrew/brew> | Adapted from `Lumaeris/homebrew-arch`; pinned Universal Blue system files |
 | `brew-proxy` | <https://codeberg.org/HastD/brew-proxy> | Adapted from `Lumaeris/homebrew-arch` |
 

@@ -1,0 +1,22 @@
+#!/usr/bin/make -f
+
+export CARGO_HOME = $(CURDIR)/debian/cargo_home
+
+%:
+	dh $@
+
+override_dh_auto_build:
+	cargo build --release --locked
+
+override_dh_auto_test:
+
+override_dh_auto_install:
+	install -D -m 755 target/release/mise debian/mise/usr/bin/mise
+	install -D -m 644 man/man1/mise.1 debian/mise/usr/share/man/man1/mise.1
+	install -D -m 644 completions/mise.bash debian/mise/usr/share/bash-completion/completions/mise
+	install -D -m 644 completions/_mise debian/mise/usr/share/zsh/vendor-completions/_mise
+	install -D -m 644 completions/mise.fish debian/mise/usr/share/fish/vendor_completions.d/mise.fish
+
+override_dh_auto_clean:
+	cargo clean || true
+	rm -rf debian/cargo_home

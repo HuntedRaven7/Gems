@@ -1,0 +1,26 @@
+Source: mise
+Section: utils
+Priority: optional
+Maintainer: Gems Maintainers <gems@users.noreply.github.com>
+Build-Depends: debhelper-compat (= 13),
+               build-essential,
+               cargo (>= 1.97),
+               rustc (>= 1.97),
+               libssl-dev,
+               libclang-dev,
+               cmake,
+               pkg-config,
+               git
+Standards-Version: 4.7.0
+Rules-Requires-Root: no
+Homepage: https://mise.jdx.dev
+
+Package: mise
+Architecture: any
+Depends: ${shlibs:Depends},
+         ${misc:Depends}
+Description: Dev tools, env vars, and tasks in one CLI
+ mise is a polyglot tool version manager, environment variable loader, and
+ task runner. It combines the functionality of asdf, direnv, and make in a
+ single fast CLI, supporting language runtimes, package managers, and
+ project-local task definitions.

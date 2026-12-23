@@ -1,0 +1,22 @@
+#!/usr/bin/make -f
+
+export GOFLAGS := -buildvcs=false
+VERSION = $(shell dpkg-parsechangelog -SVersion | sed 's/-[^-]*$$//')
+
+%:
+	dh $@
+
+override_dh_auto_clean:
+	$(MAKE) clean
+
+override_dh_auto_build:
+	$(MAKE) native VERSION=$(VERSION)
+
+override_dh_auto_test:
+
+override_dh_auto_install:
+	$(MAKE) install VERSION=$(VERSION) PREFIX=/usr DESTDIR=$(CURDIR)/debian/lima
+
+# Go 1.26 emits .debug_addr, which Debian trixie's dwz cannot parse.
+override_dh_dwz:
+	:

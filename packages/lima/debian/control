@@ -1,0 +1,26 @@
+Source: lima
+Section: admin
+Priority: optional
+Maintainer: Gems Maintainers <gems@users.noreply.github.com>
+Build-Depends: debhelper-compat (= 13),
+               golang-go,
+               make
+Standards-Version: 4.7.0
+Rules-Requires-Root: no
+Homepage: https://lima-vm.io
+
+Package: lima
+Architecture: any
+Depends: ${shlibs:Depends},
+         ${misc:Depends},
+         openssh-client,
+         qemu-utils,
+         rsync
+Recommends: qemu-system-x86,
+            sshfs
+Description: Linux virtual machines with containerd and nerdctl
+ Lima launches Linux virtual machines with automatic file sharing and port
+ forwarding, similar to WSL2. It provides a command-line interface (limactl)
+ for managing instances, templates for common distributions, and guest agent
+ support for running container engines such as containerd and nerdctl inside
+ the VM.

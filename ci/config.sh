@@ -6,7 +6,7 @@ GEMS_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 GEMS_SUITES=(stable testing sid resolute stonking)
 GEMS_ARCH=amd64
 GEMS_CACHE_SCHEMA=1
-GEMS_PACKAGES=(bootc voxtype quickshell umbriel ly uupd bootupd debknife homebrew brew-proxy)
+GEMS_PACKAGES=(bootc voxtype quickshell umbriel ly uupd bootupd debknife mise lima homebrew brew-proxy)
 
 declare -A GEMS_REPOS=(
   [bootc]=bootc-dev/bootc
@@ -17,6 +17,8 @@ declare -A GEMS_REPOS=(
   [uupd]=ublue-os/uupd
   [bootupd]=coreos/bootupd
   [debknife]=HuntedRaven7/debknife
+  [mise]=jdx/mise
+  [lima]=lima-vm/lima
   [homebrew]=Homebrew/brew
   [brew-proxy]=HastD/brew-proxy
 )
