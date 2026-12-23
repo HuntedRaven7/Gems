@@ -17,7 +17,7 @@ A signed APT repository of prebuilt Debian packages for packages that are useful
 | `ly` | <https://github.com/fairyglade/ly> | Builds upstream release tags with a pinned Zig toolchain |
 | `uupd` | <https://github.com/ublue-os/uupd> | From the same upstream used by the referenced Arch repo |
 | `bootupd` | <https://github.com/coreos/bootupd> | Bootloader updater for bootc images |
-| `debknife` | <https://github.com/HuntedRaven7/debknife> | Archinstall-style TUI installer for bootc composefs images |
+| `geode` | <https://github.com/HuntedRaven7/geode> | Archinstall-style TUI installer for bootc composefs images |
 | `homebrew` | <https://github.com/Homebrew/brew> | Adapted from `Lumaeris/homebrew-arch`; pinned Universal Blue system files |
 | `brew-proxy` | <https://codeberg.org/HastD/brew-proxy> | Adapted from `Lumaeris/homebrew-arch` |
 

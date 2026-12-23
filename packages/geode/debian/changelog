@@ -1,5 +1,5 @@
-debknife (0.1.0-1) unstable; urgency=medium
+geode (0.2.0-1) unstable; urgency=medium
 
-  * Package upstream v0.1.0 for the Gems APT repository.
+  * Package upstream v0.2.0 for the Gems APT repository.
 
  -- Gems Maintainers <gems@users.noreply.github.com>  Wed, 23 Dec 2026 00:00:00 +0000
