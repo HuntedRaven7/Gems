@@ -3,6 +3,7 @@
 export DEB_BUILD_MAINT_OPTIONS = hardening=+all
 
 ZIG = $(CURDIR)/.gems-sources/zig/zig
+ZIG_BUILD = $(CURDIR)/debian/zig-build.sh
 PKG = $(CURDIR)/debian/ly
 
 %:
@@ -12,13 +13,13 @@ override_dh_auto_configure:
 	@:
 
 override_dh_auto_build:
-	$(ZIG) build -Doptimize=ReleaseSafe
+	$(ZIG_BUILD) $(ZIG) build -Doptimize=ReleaseSafe
 
 override_dh_auto_test:
 	@:
 
 override_dh_auto_install:
-	$(ZIG) build -Doptimize=ReleaseSafe installexe \
+	$(ZIG_BUILD) $(ZIG) build -Doptimize=ReleaseSafe installexe \
 		-Ddest_directory=$(PKG) \
 		-Dconfig_directory=/etc \
 		-Dpam_directory=/etc \
