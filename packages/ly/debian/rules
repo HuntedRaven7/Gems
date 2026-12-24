@@ -4,13 +4,14 @@ export DEB_BUILD_MAINT_OPTIONS = hardening=+all
 
 ZIG = $(CURDIR)/.gems-sources/zig/zig
 ZIG_BUILD = $(CURDIR)/debian/zig-build.sh
+ZIG_DEPS = $(CURDIR)/debian/patch-zig-deps.sh
 PKG = $(CURDIR)/debian/ly
 
 %:
 	dh $@ --buildsystem=none
 
 override_dh_auto_configure:
-	@:
+	$(ZIG_DEPS) $(ZIG) $(CURDIR)
 
 override_dh_auto_build:
 	$(ZIG_BUILD) $(ZIG) build -Doptimize=ReleaseSafe
