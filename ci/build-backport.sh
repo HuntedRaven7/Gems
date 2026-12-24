@@ -129,7 +129,7 @@ case "$mode" in
     # the target suite's consistent GnuPG set when backporting gpgme1.0.
     if [[ "$name" == gpgme1.0 && "$suite" != sid ]]; then
       cat > /etc/apt/preferences.d/gems-gnupg-pin <<EOF
-Package: gnupg gnupg2 gpg gpg-agent gpgconf gpgsm dirmngr scdaemon gnupg-agent
+Package: gnupg* gpg* dirmngr pinentry* scdaemon
 Pin: release n=$(gems_suite_codename "$suite")
 Pin-Priority: 1001
 EOF

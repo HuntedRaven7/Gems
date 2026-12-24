@@ -15,7 +15,7 @@ root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
-cp -a "${root}/arch/${pkg}/PKGBUILD" "$work/"
+cp -a "${root}/arch/${pkg}/." "$work/"
 
 # makepkg refuses to run as root; run as the unprivileged builder user and let
 # sudo handle --syncdeps. Skip upstream PGP signature checks (keyserver-dependent)
