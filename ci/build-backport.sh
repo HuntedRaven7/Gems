@@ -125,6 +125,15 @@ case "$mode" in
       dch -b -v "${version}+gems1" --force-distribution -D unstable \
         "Rebuild for the Gems repository (${suite})."
     )
+    # Sid's gnupg2 and gnupg can briefly be out of sync with each other; keep
+    # the target suite's consistent GnuPG set when backporting gpgme1.0.
+    if [[ "$name" == gpgme1.0 && "$suite" != sid ]]; then
+      cat > /etc/apt/preferences.d/gems-gnupg-pin <<EOF
+Package: gnupg gnupg2 gpg gpg-agent gpgconf gpgsm dirmngr scdaemon gnupg-agent
+Pin: release n=$(gems_suite_codename "$suite")
+Pin-Priority: 1001
+EOF
+    fi
     mapfile -t build_deps < <(gems_build_depends "$src/debian/control")
     apt-get install -y -t "$target" --no-install-recommends "${build_deps[@]}"
     ;;

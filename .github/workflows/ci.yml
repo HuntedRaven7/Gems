@@ -121,7 +121,11 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: Install base build tools
-        run: pacman -Syu --needed --noconfirm base-devel ca-certificates git zstd
+        run: |
+          pacman -Syu --needed --noconfirm base-devel ca-certificates git sudo zstd
+          useradd -m -G wheel -s /bin/bash builder
+          printf '%s\n' '%wheel ALL=(ALL:ALL) NOPASSWD: ALL' > /etc/sudoers.d/wheel
+          chmod 440 /etc/sudoers.d/wheel
       - name: Restore built Arch package
         id: restore
         uses: actions/cache/restore@v6
@@ -134,9 +138,9 @@ jobs:
         with:
           path: |
             /var/cache/pacman/pkg
-            /root/.cargo/registry
-            /root/.cargo/git
-            /go/pkg/mod
+            /home/builder/.cargo/registry
+            /home/builder/.cargo/git
+            /home/builder/go/pkg/mod
           key: arch-tools-${{ matrix.pkg }}-${{ hashFiles(format('arch/{0}/PKGBUILD', matrix.pkg), 'sources.env') }}
           restore-keys: arch-tools-${{ matrix.pkg }}-
       - name: Build Arch package
@@ -154,9 +158,9 @@ jobs:
         with:
           path: |
             /var/cache/pacman/pkg
-            /root/.cargo/registry
-            /root/.cargo/git
-            /go/pkg/mod
+            /home/builder/.cargo/registry
+            /home/builder/.cargo/git
+            /home/builder/go/pkg/mod
           key: arch-tools-${{ matrix.pkg }}-${{ hashFiles(format('arch/{0}/PKGBUILD', matrix.pkg), 'sources.env') }}
       - uses: actions/upload-artifact@v7
         with:

@@ -17,9 +17,15 @@ work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 cp -a "${root}/arch/${pkg}/PKGBUILD" "$work/"
 
-# Skip upstream PGP signature checks (keyserver-dependent) while keeping
-# sha256sums verification.
-(cd "$work" && makepkg --syncdeps --noconfirm --noprogressbar --clean --skippgpcheck)
+# makepkg refuses to run as root; run as the unprivileged builder user and let
+# sudo handle --syncdeps. Skip upstream PGP signature checks (keyserver-dependent)
+# while keeping sha256sums verification.
+chown -R builder:builder "$work"
+(
+  cd "$work"
+  runuser -u builder -- env HOME=/home/builder GOPATH=/home/builder/go \
+    makepkg --syncdeps --noconfirm --noprogressbar --clean --skippgpcheck
+)
 
 mkdir -p "$out"
 cp "$work"/*.pkg.tar.zst "$out"/
