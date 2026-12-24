@@ -20,6 +20,9 @@ manifest="${REPO}/backports/manifest.json"
 
 export DEBFULLNAME="Gems Maintainers"
 export DEBEMAIL="gems@users.noreply.github.com"
+# debhelper redirects HOME into debian/.debhelper on a different mount from
+# /tmp, where g-ir-scanner tries to hardlink its cache files.
+export GI_SCANNER_DISABLE_CACHE=1
 
 # Ubuntu debhelper renames automatic dbgsym packages to .ddeb while
 # dpkg-genbuildinfo still expects .deb. Debug symbols are not published.
