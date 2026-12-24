@@ -1,15 +1,8 @@
 # Maintainer: Gems Maintainers <gems@users.noreply.github.com>
-# Pinned to GEMS's sources.env: GEODE_VERSION=v0.2.0
-#
-# Caveat: the upstream repository rename from HuntedRaven7/debknife to
-# HuntedRaven7/geode is still in progress. The v0.2.0 tag still declares the
-# Python distribution `debknife` and installs the `debknife` CLI (see
-# pyproject.toml); accordingly this package provides `debknife` during the
-# transition. Re-check the source URL, dirname, and sha256sums once upstream
-# finishes the rename and updates the project/CLI name.
+# Pinned to GEMS's sources.env: GEODE_VERSION=v0.3.0
 
 pkgname=geode
-pkgver=0.2.0
+pkgver=0.3.0
 pkgrel=1
 pkgdesc='Archinstall-style TUI installer for bootc composefs images'
 arch=('any')
@@ -33,12 +26,11 @@ makedepends=(
   'python-wheel'
 )
 optdepends=('bootc: bootc install to-disk/to-filesystem inside the target image')
-provides=('debknife')
 source=("${pkgname}-${pkgver}.tar.gz::https://github.com/HuntedRaven7/geode/archive/refs/tags/v${pkgver}.tar.gz")
-sha256sums=('2de82f79d1065a318eb0524328484a1f983710d4eb741649f3463667fc87fc5b')
+sha256sums=('222cacee88b15942b181d9b922e05a6952664f7bec862b16987bd21ec1a9c56c')
 
 build() {
-  # GitHub's archive of the v0.2.0 tag extracts to Geode-0.2.0.
+  # GitHub's archive of the v0.3.0 tag extracts to Geode-0.3.0.
   cd "Geode-${pkgver}"
   python -m build --wheel --no-isolation
 }

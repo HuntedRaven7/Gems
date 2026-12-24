@@ -17,7 +17,7 @@ Version pins come from [`sources.env`](../sources.env); `pkgver` is the pin with
 
 | Package | Pin (`sources.env`) | Origin of recipe | Checksum |
 | --- | --- | --- | --- |
-| `geode` | `v0.2.0` | New Python/pyproject recipe based on `packages/geode/debian/` | Verified SHA256 |
+| `geode` | `v0.3.0` | New Python/pyproject recipe based on `packages/geode/debian/` | Verified SHA256 |
 | `bootc` | `v1.17.6` | [`hecknt/arch-bootc-pkgs`](https://github.com/hecknt/arch-bootc-pkgs) (`pkgs/bootc/PKGBUILD`) by Hec — authoritative Arch recipe, aligned with Renovate (`x86_64`/`aarch64`, `git+` source, openssl-3 pkgconfig) | Verified SHA256 (Hec's; matches `git archive` of tag `v1.17.6`) |
 | `voxtype` | `v1.3.2` | AUR [`voxtype`](https://aur.archlinux.org/packages/voxtype) by Peter Jackson (exact version match) | Verified SHA256 |
 | `uupd` | `v1.5.10` | [`hecknt/arch-bootc-pkgs`](https://github.com/hecknt/arch-bootc-pkgs) (`pkgs/uupd/PKGBUILD`) by Hec — exact version match, aligned with Renovate | Verified SHA256 |
@@ -40,7 +40,6 @@ Original AUR and `hecknt/arch-bootc-pkgs` maintainer credits are preserved in ea
 
 ## Caveats
 
-- **`geode` upstream rename**: `sources.env` points at `HuntedRaven7/geode`, but the `v0.2.0` tag was cut while the `HuntedRaven7/debknife` → `HuntedRaven7/geode` rename was still in progress. The archive extracts to `Geode-0.2.0`, its `pyproject.toml` still names the distribution `debknife`, and it installs the `debknife` CLI. The PKGBUILD declares `provides=('debknife')`, uses the verified checksum of the current `HuntedRaven7/geode` `v0.2.0` archive, and should be re-checked after upstream finishes the rename.
 - **`bootc` git source checksum**: `bootc` uses Hec's `git+$url.git#tag=v$pkgver` source, whose `sha256sums` is the checksum of makepkg's `git archive` of the pinned tag (`41778f6e...`, independently verified against `git archive --format=tar` at tag `v1.17.6`), not a downloadable release tarball hash.
 - **`.SRCINFO`**: `makepkg` is not available in this environment, so only `bootc` and `uupd` have `.SRCINFO` files (copied from `hecknt/arch-bootc-pkgs` where versions and metadata match exactly). For the other packages, generate `.SRCINFO` with `makepkg --printsrcinfo > .SRCINFO` from inside `arch/<pkgname>/` before AUR submission.
 - **Local builds**: packages are built in CI, not locally as part of this repository's workflow.
