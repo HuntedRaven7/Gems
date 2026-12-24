@@ -49,6 +49,6 @@
     },
   ],
   labels: ["dependencies"],
-  schedule: ["0 4 * * *"],
+  schedule: ["* 4 * * *"],
   timezone: "UTC",
 }
