@@ -17,9 +17,9 @@ work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 cp -a "${root}/arch/${pkg}/PKGBUILD" "$work/"
 
-# makepkg refuses to run as root unless --asroot is given. Skip upstream PGP
-# signature checks (keyserver-dependent) while keeping sha256sums verification.
-(cd "$work" && makepkg --asroot --syncdeps --noconfirm --noprogressbar --clean --skippgpcheck)
+# Skip upstream PGP signature checks (keyserver-dependent) while keeping
+# sha256sums verification.
+(cd "$work" && makepkg --syncdeps --noconfirm --noprogressbar --clean --skippgpcheck)
 
 mkdir -p "$out"
 cp "$work"/*.pkg.tar.zst "$out"/
