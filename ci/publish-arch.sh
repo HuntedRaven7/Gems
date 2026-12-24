@@ -21,9 +21,17 @@ pkgs=("$packages_dir"/*.pkg.tar.zst)
 mkdir -p "$public_dir"
 cp "${pkgs[@]}" "$public_dir/"
 
+public_abs="$(cd "$public_dir" && pwd)"
 (
   cd "$public_dir"
-  repo-add -n "${repo_name}.db.tar.gz" "${pkgs[@]##*/}"
+  if command -v repo-add >/dev/null 2>&1; then
+    repo-add -n "${repo_name}.db.tar.gz" "${pkgs[@]##*/}"
+  else
+    # Ubuntu's pacman package does not ship repo-add; use the Arch container.
+    docker run --rm -u "$(id -u):$(id -g)" \
+      -v "${public_abs}:/work" -w /work archlinux:latest \
+      repo-add -n "${repo_name}.db.tar.gz" "${pkgs[@]##*/}"
+  fi
   ln -sfn "${repo_name}.db.tar.gz" "${repo_name}.db"
   ln -sfn "${repo_name}.files.tar.gz" "${repo_name}.files"
 )

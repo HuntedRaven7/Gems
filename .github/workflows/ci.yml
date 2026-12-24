@@ -240,10 +240,10 @@ jobs:
       url: ${{ steps.deploy.outputs.page_url }}
     steps:
       - uses: actions/checkout@v7
-      - name: Install APT and pacman repository tools
+      - name: Install APT repository tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y apt-utils pacman
+          sudo apt-get install -y apt-utils
       - name: Download stable artifacts
         uses: actions/download-artifact@v8
         with:
