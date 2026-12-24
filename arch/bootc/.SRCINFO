@@ -1,0 +1,24 @@
+pkgbase = bootc
+	pkgdesc = Boot and upgrade via container images
+	pkgver = 1.17.6
+	pkgrel = 1
+	url = https://github.com/bootc-dev/bootc
+	arch = x86_64
+	arch = aarch64
+	license = MIT OR Apache-2.0
+	makedepends = cargo
+	makedepends = go-md2man
+	makedepends = git
+	depends = bash
+	depends = gcc-libs
+	depends = glib2
+	depends = glibc
+	depends = openssl-3
+	depends = ostree
+	depends = skopeo
+	depends = zlib
+	depends = zstd
+	source = git+https://github.com/bootc-dev/bootc.git#tag=v1.17.6
+	sha256sums = 41778f6e62e8db8424a812a6b5ce4ebd7f6f44f6db583ef322e2a503fb540359
+
+pkgname = bootc

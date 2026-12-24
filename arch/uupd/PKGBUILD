@@ -1,0 +1,29 @@
+# Maintainer: Hec <hec@heccraft.com>
+# Adapted for Gems from https://github.com/hecknt/arch-bootc-pkgs (pkgs/uupd/PKGBUILD).
+# Gems Maintainers <gems@users.noreply.github.com>
+pkgname=uupd
+pkgver=1.5.10 # renovate: datasource=github-releases depName=ublue-os/uupd
+pkgrel=1
+pkgdesc="Centralized update service/checker made for Universal Blue"
+arch=('x86_64' 'aarch64')
+url="https://github.com/ublue-os/$pkgname"
+license=('Apache-2.0')
+depends=(libnotify
+  systemd)
+makedepends=(go
+  make)
+optdepends=(bootc
+  distrobox
+  flatpak)
+source=(https://github.com/ublue-os/$pkgname/archive/refs/tags/v$pkgver.tar.gz)
+sha256sums=('2c88916eaf30d71200f8183be55f88a45363bf8301d01d1ce8f27b1da73df04d')
+
+build() {
+  cd "$pkgname-$pkgver"
+  make build CGO_ENABLED=1 VERSION=${pkgver}
+}
+
+package() {
+  cd "$pkgname-$pkgver"
+  make DESTDIR=${pkgdir} install
+}

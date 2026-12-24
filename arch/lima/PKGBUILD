@@ -1,0 +1,58 @@
+# Maintainer: Gems Maintainers <gems@users.noreply.github.com>
+# Adapted from the AUR `lima` PKGBUILD by Enmanuel Moreira
+# <enmanuelmoreira@gmail.com> (https://aur.archlinux.org/packages/lima).
+# Gems' sources.env pin LIMA_VERSION=v2.3.1 already matches AUR's version.
+
+pkgname=lima
+pkgver=2.3.1
+pkgrel=1
+pkgdesc='Linux virtual machines, typically on macOS, for running containerd'
+arch=('x86_64')
+url='https://github.com/lima-vm/lima'
+license=('Apache-2.0')
+depends=(
+  'glibc'
+  'gcc-libs'
+)
+makedepends=(
+  'go'
+  'git'
+  'gzip'
+  'tar'
+  'gcc'
+  'make'
+)
+optdepends=(
+  'qemu-system-x86_64: default VM backend'
+  'qemu-img: disk image tooling'
+  'socket-activate: socket activation support'
+)
+provides=('limactl')
+conflicts=('lima-bin')
+source=("${pkgname}-${pkgver}.tar.gz::https://github.com/lima-vm/${pkgname}/archive/v${pkgver}.tar.gz")
+sha256sums=('5749c82356f6e6daedd1490b56ec74351df724789ba81c80eaee5b2e0e96bb99')
+
+build() {
+  cd "${pkgname}-${pkgver}"
+  export CGO_ENABLED=1
+  export GOFLAGS='-buildmode=pie -buildvcs=false -trimpath -ldflags=-linkmode=external -mod=readonly -modcacherw'
+  make native
+}
+
+package() {
+  cd "${pkgname}-${pkgver}"
+  install -Dm755 _output/bin/limactl "${pkgdir}/usr/bin/limactl"
+
+  for _cmd in apptainer docker kubectl nerdctl podman; do
+    install -Dm755 "cmd/${_cmd}.lima" "${pkgdir}/usr/bin/${_cmd}.lima"
+  done
+  install -Dm755 cmd/lima "${pkgdir}/usr/bin/lima"
+
+  install -Dm644 _output/share/lima/lima-guestagent.Linux-x86_64.gz \
+    "${pkgdir}/usr/share/lima/lima-guestagent.Linux-x86_64.gz"
+  install -d "${pkgdir}/usr/share/lima/templates" "${pkgdir}/usr/share/doc/lima"
+  cp -R templates/* "${pkgdir}/usr/share/lima/templates/"
+  cp -R docs/* "${pkgdir}/usr/share/doc/lima/"
+  install -Dm644 README.md "${pkgdir}/usr/share/doc/lima/README.md"
+  install -Dm644 LICENSE "${pkgdir}/usr/share/licenses/lima/LICENSE"
+}

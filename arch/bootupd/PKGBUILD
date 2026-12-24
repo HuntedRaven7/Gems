@@ -1,0 +1,52 @@
+# Maintainer: Gems Maintainers <gems@users.noreply.github.com>
+# Adapted from the AUR `bootupd` PKGBUILD by Hec <hec@heccraft.com>
+# (https://aur.archlinux.org/packages/bootupd), updated past AUR's 0.4.0
+# to Gems' sources.env pin BOOTUPD_VERSION=v0.4.1.
+# Uses the upstream GitHub release archive rather than a git tag checkout so
+# the sha256sum is directly verifiable by makepkg.
+
+pkgname=bootupd
+pkgver=0.4.1
+pkgrel=1
+pkgdesc='Bootloader updater'
+arch=('x86_64' 'i686' 'armv6h' 'armv7h')
+url='https://github.com/coreos/bootupd'
+license=('Apache-2.0')
+depends=(
+  'gcc-libs'
+  'glibc'
+  'grub'
+  'efibootmgr'
+)
+makedepends=(
+  'cargo'
+  'make'
+)
+source=("https://github.com/coreos/bootupd/archive/refs/tags/v${pkgver}.tar.gz")
+sha256sums=('ddfeb5c5a68a24b6da676bce1cc33dff30d066ec4eb2aec2d54da85e666f000f')
+
+prepare() {
+  cd "${pkgname}-${pkgver}"
+  cargo fetch --locked --target "$(rustc -vV | sed -n 's/host: //p')"
+}
+
+build() {
+  cd "${pkgname}-${pkgver}"
+  export CARGO_TARGET_DIR=target
+  make
+}
+
+check() {
+  cd "${pkgname}-${pkgver}"
+  RUST_BACKTRACE=1 cargo test --frozen
+}
+
+package() {
+  cd "${pkgname}-${pkgver}"
+  # Select the upstream pacman file-owner helper instead of the Makefile's
+  # default rpm helper.
+  make PACKAGESYSTEM=pacman DESTDIR="${pkgdir}" install
+  make DESTDIR="${pkgdir}" install-grub-static
+  make DESTDIR="${pkgdir}" install-systemd-unit
+  install -Dm644 COPYRIGHT "${pkgdir}/usr/share/licenses/${pkgname}/COPYRIGHT"
+}
