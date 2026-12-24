@@ -290,7 +290,11 @@ jobs:
       - name: Generate Arch pacman repository
         env:
           GEMS_PAGES_BASE_URL: ${{ vars.GEMS_PAGES_BASE_URL }}
-        run: bash ci/publish-arch.sh artifacts/arch public/arch
+        run: |
+          # Debug split packages are large and would exceed GitHub's 100 MB
+          # file limit on the user-site artifacts branch.
+          find artifacts/arch -maxdepth 1 -name '*-debug-*.pkg.tar.zst' -delete
+          bash ci/publish-arch.sh artifacts/arch public/arch
       - name: Push artifacts to user site branch
         env:
           USER_SITE_TOKEN: ${{ secrets.USER_SITE_TOKEN }}
