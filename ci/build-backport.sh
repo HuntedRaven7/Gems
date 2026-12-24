@@ -126,8 +126,8 @@ case "$mode" in
         "Rebuild for the Gems repository (${suite})."
     )
     # Sid's gnupg2 and gnupg can briefly be out of sync with each other; keep
-    # the target suite's consistent GnuPG set when backporting gpgme1.0.
-    if [[ "$name" == gpgme1.0 && "$suite" != sid ]]; then
+    # the target suite's consistent GnuPG set when installing donor build deps.
+    if [[ "$suite" != sid ]]; then
       cat > /etc/apt/preferences.d/gems-gnupg-pin <<EOF
 Package: gnupg* gpg* dirmngr pinentry* scdaemon
 Pin: release n=$(gems_suite_codename "$suite")
