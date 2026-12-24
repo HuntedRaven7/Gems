@@ -108,6 +108,62 @@ jobs:
           path: .build/backports/${{ matrix.suite }}/*.deb
           if-no-files-found: ignore
 
+  arch:
+    if: github.event_name != 'pull_request'
+    needs: validate
+    runs-on: ubuntu-latest
+    container: archlinux:latest
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        pkg: [bootc, bootupd, geode, lima, uupd, voxtype]
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install base build tools
+        run: pacman -Syu --needed --noconfirm base-devel ca-certificates git zstd
+      - name: Restore built Arch package
+        id: restore
+        uses: actions/cache/restore@v6
+        with:
+          path: arch-out
+          key: arch-pkg-${{ matrix.pkg }}-${{ hashFiles(format('arch/{0}/PKGBUILD', matrix.pkg), 'sources.env') }}
+      - name: Restore Arch tool caches
+        if: steps.restore.outputs.cache-hit != 'true'
+        uses: actions/cache/restore@v6
+        with:
+          path: |
+            /var/cache/pacman/pkg
+            /root/.cargo/registry
+            /root/.cargo/git
+            /go/pkg/mod
+          key: arch-tools-${{ matrix.pkg }}-${{ hashFiles(format('arch/{0}/PKGBUILD', matrix.pkg), 'sources.env') }}
+          restore-keys: arch-tools-${{ matrix.pkg }}-
+      - name: Build Arch package
+        if: steps.restore.outputs.cache-hit != 'true'
+        run: bash ci/build-arch.sh "${{ matrix.pkg }}" arch-out
+      - name: Save built Arch package
+        if: steps.restore.outputs.cache-hit != 'true' && (github.ref == 'refs/heads/main' || vars.GEMS_CACHE_WRITE_ON_PR == 'true')
+        uses: actions/cache/save@v6
+        with:
+          path: arch-out
+          key: arch-pkg-${{ matrix.pkg }}-${{ hashFiles(format('arch/{0}/PKGBUILD', matrix.pkg), 'sources.env') }}
+      - name: Save Arch tool caches
+        if: steps.restore.outputs.cache-hit != 'true' && github.ref == 'refs/heads/main'
+        uses: actions/cache/save@v6
+        with:
+          path: |
+            /var/cache/pacman/pkg
+            /root/.cargo/registry
+            /root/.cargo/git
+            /go/pkg/mod
+          key: arch-tools-${{ matrix.pkg }}-${{ hashFiles(format('arch/{0}/PKGBUILD', matrix.pkg), 'sources.env') }}
+      - uses: actions/upload-artifact@v7
+        with:
+          name: arch-${{ matrix.pkg }}
+          path: arch-out/*.pkg.tar.zst
+          if-no-files-found: error
+
   package:
     needs: [validate, matrix, backport]
     runs-on: ubuntu-latest
@@ -167,8 +223,8 @@ jobs:
           if-no-files-found: error
 
   publish:
-    if: github.event_name != 'pull_request'
-    needs: package
+    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
+    needs: [package, arch]
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -180,10 +236,10 @@ jobs:
       url: ${{ steps.deploy.outputs.page_url }}
     steps:
       - uses: actions/checkout@v7
-      - name: Install APT repository tools
+      - name: Install APT and pacman repository tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y apt-utils
+          sudo apt-get install -y apt-utils pacman
       - name: Download stable artifacts
         uses: actions/download-artifact@v8
         with:
@@ -214,6 +270,12 @@ jobs:
           pattern: '*stonking*'
           path: artifacts/stonking
           merge-multiple: true
+      - name: Download Arch packages
+        uses: actions/download-artifact@v8
+        with:
+          pattern: 'arch-*'
+          path: artifacts/arch
+          merge-multiple: true
       - name: Generate and sign APT repository
         env:
           GEMS_GPG_KEY: ${{ secrets.GPG_KEY_DATA }}
@@ -221,6 +283,10 @@ jobs:
           GEMS_GPG_PASSPHRASE: ${{ secrets.GPG_KEY_PASSPHRASE }}
           GEMS_PAGES_BASE_URL: ${{ vars.GEMS_PAGES_BASE_URL }}
         run: bash ci/publish.sh artifacts public
+      - name: Generate Arch pacman repository
+        env:
+          GEMS_PAGES_BASE_URL: ${{ vars.GEMS_PAGES_BASE_URL }}
+        run: bash ci/publish-arch.sh artifacts/arch public/arch
       - name: Push artifacts to user site branch
         env:
           USER_SITE_TOKEN: ${{ secrets.USER_SITE_TOKEN }}

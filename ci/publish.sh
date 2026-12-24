@@ -114,6 +114,7 @@ cat > "$public/index.html" <<HTML
 curl -fsSL ${page_url}/repo.gpg | sudo gpg --dearmor -o /etc/apt/keyrings/gems.gpg
 echo "deb [signed-by=/etc/apt/keyrings/gems.gpg arch=${GEMS_ARCH}] ${page_url} stable main" | sudo tee /etc/apt/sources.list.d/gems.list
 sudo apt update</pre>
+<p>Arch Linux packages: <a href="arch/">/gems/arch</a></p>
 <p>Public key: <a href="repo.gpg">repo.gpg</a> (<a href="repo.gpg.asc">ASCII armor</a>)</p>
 HTML
 
