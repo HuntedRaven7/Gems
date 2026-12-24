@@ -34,7 +34,7 @@ hash="$("$zig" fetch "$vendor" | tail -n1)"
 
 for manifest in "${src}/ly-core/build.zig.zon" "${src}/ly-ui/build.zig.zon"; do
   sed -i \
-    -e "s|.url = \"git+https://codeberg.org/ziglang/translate-c?ref=master#${translate_commit}\"|.path = \"../.gems-sources/translate-c\"|g" \
+    -e "s|git+https://codeberg.org/ziglang/translate-c?ref=master#${translate_commit}|../.gems-sources/translate-c|g" \
     -e "s|${old_hash}|${hash}|g" \
     "$manifest"
 done
