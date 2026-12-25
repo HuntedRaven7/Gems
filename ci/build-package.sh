@@ -37,6 +37,7 @@ fi
 
 export DEBIAN_FRONTEND=noninteractive
 gems_require apt-get
+printf 'Acquire::Retries "3";\n' > /etc/apt/apt.conf.d/99gems-retries
 
 apt-get update -qq
 apt-get install -y --no-install-recommends apt-utils

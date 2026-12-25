@@ -1,6 +1,6 @@
 # Gems
 
-A signed APT repository of prebuilt Debian packages for packages that are useful around bootc and a Wayland desktop.
+Signed APT (Debian/Ubuntu) and pacman (Arch Linux) repositories of prebuilt packages that are useful around bootc and a Wayland desktop.
 
 - Suites: `stable`, `testing`, `sid` (Debian aliases), `resolute` (Ubuntu 26.04 LTS), `stonking` (Ubuntu 26.10)
 - Architecture: `amd64`
@@ -28,6 +28,7 @@ A signed APT repository of prebuilt Debian packages for packages that are useful
 ```text
 sources.env              pinned upstream releases (Renovate-managed)
 ci/                      build, backport, validation, drift, and publish scripts
+arch/<name>/PKGBUILD     Arch packaging for each package (pinned to sources.env)
 packages/<name>/debian/  Debian packaging for each package
 packages/<name>/fetch.sh optional source fetch hook for non-release sources
 backports/manifest.json  dependency backports, with donor suites and targets
@@ -43,7 +44,8 @@ renovate.json5           Renovate configuration
 1. `ci/validate.sh` checks pins, metadata, scripts, and the backport manifest.
 2. Backports are rebuilt in `debian:<suite>` containers, oldest dependency first as listed in `backports/manifest.json`.
 3. Every package is built for every suite in a fresh container by installing its declared Build-Depends and running `dpkg-buildpackage -us -uc -b`. Upstream test suites run through `dh_auto_test`; lintian errors fail the build, warnings are reported.
-4. On `main`, all artifacts are assembled into a signed APT repository and deployed to GitHub Pages.
+4. The `arch` matrix builds the pinned PKGBUILDs in an Arch Linux container as an unprivileged user, caching built packages and toolchains.
+5. On `main`, all artifacts are assembled into a signed APT repository and a signed Arch pacman database, then deployed to the user site at `https://quinn.tarxz.zip/gems`.
 
 Ubuntu packages are built in `ubuntu:26.04` / `ubuntu:26.10` containers and published as `resolute` / `stonking`. Use the codename in the APT source line, e.g. `deb ... https://quinn.tarxz.zip/gems resolute main`.
 
@@ -74,6 +76,22 @@ sudo apt install bootc
 ```
 
 Replace `stable` with `testing`, `sid`, `resolute` (Ubuntu 26.04), or `stonking` (Ubuntu 26.10) as needed. `InRelease` is signed by the key exported to `repo.gpg`. The repository is served from the user site at `https://quinn.tarxz.zip/gems`.
+
+### Arch Linux
+
+```sh
+curl -fsSL https://quinn.tarxz.zip/gems/repo.gpg.asc -o /tmp/gems-key.asc
+sudo pacman-key --add /tmp/gems-key.asc
+sudo pacman-key --lsign-key 652ACCB51DC2BF37158B7E350ECBDB17AEE9F8E7
+# Add to /etc/pacman.conf:
+# [gems]
+# SigLevel = Required DatabaseOptional
+# Server = https://quinn.tarxz.zip/gems/arch
+sudo pacman -Sy
+sudo pacman -S geode
+```
+
+The pacman database (`gems.db.tar.gz`) is signed with the same GPG key; individual packages are unsigned (`Required DatabaseOptional`). CI-generated `.SRCINFO` files for every PKGBUILD are published under `https://quinn.tarxz.zip/gems/arch/srcinfo/`.
 
 ## Local builds
 

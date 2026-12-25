@@ -40,3 +40,13 @@ git -C "$tmp/site" \
   commit -q -m "Update Gems APT artifacts"
 git -C "$tmp/site" push --force --quiet origin "HEAD:${branch}"
 echo "publish-user-site: pushed artifacts to ${repo}:${branch}"
+
+# Pushes made with an Actions token do not reliably trigger workflows in the
+# receiving repository, so dispatch the site's deploy workflow explicitly.
+curl -fsSL -X POST \
+  -H "Authorization: Bearer ${token}" \
+  -H "Accept: application/vnd.github+json" \
+  -H "X-GitHub-Api-Version: 2022-11-28" \
+  "https://api.github.com/repos/${repo}/dispatches" \
+  -d '{"event_type":"gems-artifacts-updated"}'
+echo "publish-user-site: dispatched gems-artifacts-updated in ${repo}"

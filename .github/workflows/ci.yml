@@ -165,7 +165,7 @@ jobs:
       - uses: actions/upload-artifact@v7
         with:
           name: arch-${{ matrix.pkg }}
-          path: arch-out/*.pkg.tar.zst
+          path: arch-out/*
           if-no-files-found: error
 
   package:
@@ -289,6 +289,9 @@ jobs:
         run: bash ci/publish.sh artifacts public
       - name: Generate Arch pacman repository
         env:
+          GEMS_GPG_KEY: ${{ secrets.GPG_KEY_DATA }}
+          GEMS_GPG_KEY_ID: ${{ vars.GPG_KEY_ID }}
+          GEMS_GPG_PASSPHRASE: ${{ secrets.GPG_KEY_PASSPHRASE }}
           GEMS_PAGES_BASE_URL: ${{ vars.GEMS_PAGES_BASE_URL }}
         run: |
           # Debug split packages are large and would exceed GitHub's 100 MB
