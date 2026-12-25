@@ -31,6 +31,7 @@ if [[ "$(gems_distro "$2")" == ubuntu ]]; then
 fi
 
 gems_require apt-get
+printf 'Acquire::Retries "3";\n' > /etc/apt/apt.conf.d/99gems-retries
 gems_load_sources
 
 export DEBIAN_FRONTEND=noninteractive

@@ -6,7 +6,7 @@ Gems keeps Arch PKGBUILDs for the subset of its upstream toolset that is not cov
 
 ```text
 arch/<pkgname>/PKGBUILD           Arch build recipe, pinned to sources.env
-arch/<pkgname>/.SRCINFO           AUR metadata (bootc and uupd only)
+arch/<pkgname>/.SRCINFO           AUR metadata (bootc and uupd, copied verbatim from upstream)
 arch/voxtype/voxtype.install      install script (adapted from AUR voxtype)
 arch/README.md                    this document
 ```
@@ -26,7 +26,7 @@ Version pins come from [`sources.env`](../sources.env); `pkgver` is the pin with
 
 Original AUR and `hecknt/arch-bootc-pkgs` maintainer credits are preserved in each PKGBUILD header. No `SKIP` checksums are used: every `sha256sums` value was computed from the exact pinned upstream source (surveyed 2026-12-23). CI should still verify the sources on a clean `makepkg` run.
 
-`.SRCINFO` files for `bootc` and `uupd` are copied verbatim from `hecknt/arch-bootc-pkgs` at the same `pkgver`/`pkgrel` and metadata. For the other packages, generate `.SRCINFO` with `makepkg --printsrcinfo > .SRCINFO` before AUR submission.
+`.SRCINFO` files for `bootc` and `uupd` are copied verbatim from `hecknt/arch-bootc-pkgs` at the same `pkgver`/`pkgrel` and metadata. CI runs `makepkg --printsrcinfo` for every PKGBUILD and publishes the generated files under `https://quinn.tarxz.zip/gems/arch/srcinfo/` for AUR submission; local `makepkg` is not needed to update them.
 
 ## Left to other repos (intentionally not duplicated)
 
@@ -41,8 +41,23 @@ Original AUR and `hecknt/arch-bootc-pkgs` maintainer credits are preserved in ea
 ## Caveats
 
 - **`bootc` git source checksum**: `bootc` uses Hec's `git+$url.git#tag=v$pkgver` source, whose `sha256sums` is the checksum of makepkg's `git archive` of the pinned tag (`41778f6e...`, independently verified against `git archive --format=tar` at tag `v1.17.6`), not a downloadable release tarball hash.
-- **`.SRCINFO`**: `makepkg` is not available in this environment, so only `bootc` and `uupd` have `.SRCINFO` files (copied from `hecknt/arch-bootc-pkgs` where versions and metadata match exactly). For the other packages, generate `.SRCINFO` with `makepkg --printsrcinfo > .SRCINFO` from inside `arch/<pkgname>/` before AUR submission.
-- **Local builds**: packages are built in CI, not locally as part of this repository's workflow.
+- **Arch repository signing**: `gems.db.tar.gz` is signed with Gems' GPG key (`gems.db.sig`), so pacman can use `SigLevel = Required DatabaseOptional`. Individual packages are unsigned.
+- **Local builds**: packages, `.SRCINFO` metadata, and the signed pacman database are produced in CI (`arch` matrix + `publish` job) and served at `https://quinn.tarxz.zip/gems/arch`; local `makepkg` is not part of this repository's workflow.
+
+## Using the Arch repository
+
+```sh
+curl -fsSL https://quinn.tarxz.zip/gems/repo.gpg.asc -o /tmp/gems-key.asc
+sudo pacman-key --add /tmp/gems-key.asc
+sudo pacman-key --lsign-key 652ACCB51DC2BF37158B7E350ECBDB17AEE9F8E7
+# Add to /etc/pacman.conf:
+# [gems]
+# SigLevel = Required DatabaseOptional
+# Server = https://quinn.tarxz.zip/gems/arch
+sudo pacman -Sy
+```
+
+The database signature is `gems.db.sig`; package `.SRCINFO` files are published in `srcinfo/`.
 
 ## Building a package
 

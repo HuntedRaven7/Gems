@@ -61,7 +61,9 @@ case "$kind" in
   backport)
     suite="$2"
     VERSIONS="$(backport_versions "$suite")"
-    paths=("$GEMS_ROOT/ci" "$GEMS_ROOT/backports/manifest.json" "$GEMS_ROOT/sources.env")
+    paths=("$GEMS_ROOT/ci/config.sh" "$GEMS_ROOT/ci/lib.sh" \
+      "$GEMS_ROOT/ci/build-backport.sh" "$GEMS_ROOT/ci/cache-key.sh" \
+      "$GEMS_ROOT/backports/manifest.json" "$GEMS_ROOT/sources.env")
     while IFS= read -r name; do
       if [[ -d "${GEMS_ROOT}/backports/${name}/debian" ]]; then
         paths+=("${GEMS_ROOT}/backports/${name}/debian")
@@ -77,8 +79,10 @@ case "$kind" in
     pin="$(gems_package_version "$name")"
     [[ -n "$pin" ]] || { echo "gems: no version pin for $name" >&2; exit 1; }
     VERSIONS="$(backport_versions "$suite")"
-    paths=("$GEMS_ROOT/ci" "$GEMS_ROOT/backports/manifest.json" \
-      "$GEMS_ROOT/sources.env" "$GEMS_ROOT/packages/${name}")
+    paths=("$GEMS_ROOT/ci/config.sh" "$GEMS_ROOT/ci/lib.sh" \
+      "$GEMS_ROOT/ci/build-package.sh" "$GEMS_ROOT/ci/cache-key.sh" \
+      "$GEMS_ROOT/backports/manifest.json" "$GEMS_ROOT/sources.env" \
+      "$GEMS_ROOT/packages/${name}")
     prefix="gems-v${GEMS_CACHE_SCHEMA}-package-$(safe "$name")-$(safe "$(gems_distro "$suite")")-$(safe "$suite")-$(safe "$pin")"
     ;;
   *)
