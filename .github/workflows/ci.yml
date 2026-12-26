@@ -117,7 +117,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        pkg: [bootc, bootupd, geode, lima, uupd, voxtype]
+        pkg: [bootc, brew-proxy, bootupd, geode, homebrew, lima, uupd, voxtype]
     steps:
       - uses: actions/checkout@v7
       - name: Install base build tools

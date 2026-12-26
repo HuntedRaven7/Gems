@@ -27,12 +27,5 @@ chown -R builder:builder "$work"
     makepkg --syncdeps --noconfirm --noprogressbar --clean --skippgpcheck
 )
 
-out_abs="$(mkdir -p "$out" && cd "$out" && pwd)"
-cp "$work"/*.pkg.tar.zst "$out_abs"/
-# Generate AUR metadata from the exact pinned PKGBUILD in CI (local makepkg is
-# not required to maintain arch/).
-(
-  cd "$work"
-  runuser -u builder -- env HOME=/home/builder GOPATH=/home/builder/go \
-    makepkg --printsrcinfo > "${out_abs}/${pkg}.SRCINFO"
-)
+mkdir -p "$out"
+cp "$work"/*.pkg.tar.zst "$out"/
