@@ -10,6 +10,7 @@ fi
 
 packages_dir="$1"
 public_dir="$2"
+repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 repo_name=gems
 page_url="${GEMS_PAGES_BASE_URL:-https://quinn.tarxz.zip/gems}"
 page_url="${page_url%/}"
@@ -17,14 +18,19 @@ page_url="${page_url%/}"
 shopt -s nullglob
 pkgs=("$packages_dir"/*.pkg.tar.zst)
 ((${#pkgs[@]})) || { echo "publish-arch: no .pkg.tar.zst packages found" >&2; exit 1; }
-srcinfos=("$packages_dir"/*.SRCINFO)
 
-mkdir -p "$public_dir"
+mkdir -p "$public_dir" "$public_dir/srcinfo"
 cp "${pkgs[@]}" "$public_dir/"
-if ((${#srcinfos[@]})); then
-  mkdir -p "$public_dir/srcinfo"
-  cp "${srcinfos[@]}" "$public_dir/srcinfo/"
-fi
+
+# Generate AUR metadata from the committed PKGBUILDs in CI so local makepkg is
+# not needed and cached build artifacts cannot carry stale .SRCINFO files.
+for pkgbuild in "$repo_root"/arch/*/PKGBUILD; do
+  pkg_dir="$(dirname "$pkgbuild")"
+  pkg="$(basename "$pkg_dir")"
+  docker run --rm -u "$(id -u):$(id -g)" \
+    -v "${pkg_dir}:/src:ro" -w /src archlinux:latest \
+    makepkg --printsrcinfo > "$public_dir/srcinfo/${pkg}.SRCINFO"
+done
 
 public_abs="$(cd "$public_dir" && pwd)"
 (

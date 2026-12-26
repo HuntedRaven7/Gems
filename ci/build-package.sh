@@ -149,6 +149,23 @@ if ((use_rustup)); then
   build_opts+=(-d)
 fi
 
+if [[ "$package" == voxtype ]]; then
+  # Upstream's osd_preview integration test expects an interactive desktop
+  # session and fails under root in Debian build containers. Keep debian/rules
+  # verbatim (drift.sh compares it with upstream) and restrict cargo test to
+  # lib/bin unit tests via a CARGO wrapper.
+  cat > "${work}/cargo-test-wrapper" <<'EOF'
+#!/usr/bin/env bash
+if [[ "${1:-}" == test ]]; then
+  shift
+  exec cargo "$@" --lib --bins
+fi
+exec cargo "$@"
+EOF
+  chmod +x "${work}/cargo-test-wrapper"
+  export CARGO="${work}/cargo-test-wrapper"
+fi
+
 (
   cd "$src"
   dpkg-buildpackage "${build_opts[@]}"

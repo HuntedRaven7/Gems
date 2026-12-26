@@ -1,0 +1,49 @@
+# Maintainer: Gems Maintainers <gems@users.noreply.github.com>
+# Adapted from Lumaeris/homebrew-arch (`pkgs/homebrew/PKGBUILD`) by
+# Jill Fiore <contact@lumaeris.com>. Pinned to Gems' sources.env:
+# HOMEBREW_VERSION=v7.0.22, UBLUE_BREW_REF=15d3e6968ee007cfda0ea4704f5f97198a0ff804.
+# Re-check the ublue-brew sha256sum when Renovate bumps UBLUE_BREW_REF.
+
+pkgname=homebrew
+pkgver=7.0.22 # renovate: datasource=github-releases depName=Homebrew/brew
+pkgrel=1
+pkgdesc='The Missing Package Manager for macOS (or Linux), prebuilt for bootc images'
+arch=('x86_64')
+url='https://github.com/Homebrew/brew'
+license=('BSD-2-Clause' 'Apache-2.0')
+depends=('curl' 'git' 'zstd')
+makedepends=('sudo')
+optdepends=('brew-proxy: dbus-activated proxy service for secure setup')
+provides=('brew' 'homebrew' 'linuxbrew')
+conflicts=('brew' 'brew-git' 'linuxbrew' 'linuxbrew-git')
+install=homebrew.install
+source=(
+  "${pkgname}-${pkgver}.tar.gz::https://github.com/Homebrew/brew/archive/refs/tags/${pkgver}.tar.gz"
+  'ublue-brew.tar.gz::https://github.com/ublue-os/brew/archive/15d3e6968ee007cfda0ea4704f5f97198a0ff804.tar.gz'
+  'install.patch'
+)
+sha256sums=(
+  '61e380c62ee55be46d253cec47ea0e1df2d8c5bda0eabde7feb24aaae6404689'
+  '8c556ce5925c35c08c207849fe904684763916c77e222a8479fe94322e919ac2'
+  '49cb251f2098400830ca1a895d4d4b21b82811a57fe6730d8b74373be48cf1cd'
+)
+
+prepare() {
+  mv "brew-${pkgver}" "${pkgname}"
+  patch "${pkgname}/install.sh" < install.patch
+}
+
+build() {
+  env --ignore-environment \
+    "PATH=/usr/bin:/bin:/usr/sbin:/sbin" \
+    "HOME=/home/linuxbrew" \
+    "NONINTERACTIVE=1" \
+    /usr/bin/bash "${pkgname}/install.sh"
+}
+
+package() {
+  cp -a ublue-brew-15d3e6968ee007cfda0ea4704f5f97198a0ff804/system_files/. \
+    "${pkgdir}/"
+  tar --zstd -cf "${pkgdir}/usr/share/${pkgname}.tar.zst" \
+    "home/linuxbrew/.linuxbrew"
+}

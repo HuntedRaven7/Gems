@@ -111,13 +111,18 @@ jobs:
   arch:
     if: github.event_name != 'pull_request'
     needs: validate
-    runs-on: ubuntu-latest
-    container: archlinux:latest
+    runs-on: ${{ matrix.arch == 'aarch64' && 'ubuntu-24.04-arm' || 'ubuntu-latest' }}
+    container: ${{ matrix.arch == 'aarch64' && 'ghcr.io/pkgforge-dev/archlinux:aarch64' || 'archlinux:latest' }}
     timeout-minutes: 180
     strategy:
       fail-fast: false
       matrix:
-        pkg: [bootc, bootupd, geode, lima, uupd, voxtype]
+        arch: [x86_64, aarch64]
+        pkg: [bootc, brew-proxy, bootupd, geode, homebrew, lima, uupd, voxtype]
+        exclude:
+          # Architecture-independent package only needs to be built once.
+          - arch: aarch64
+            pkg: geode
     steps:
       - uses: actions/checkout@v7
       - name: Install base build tools
@@ -131,7 +136,7 @@ jobs:
         uses: actions/cache/restore@v6
         with:
           path: arch-out
-          key: arch-pkg-${{ matrix.pkg }}-${{ hashFiles(format('arch/{0}/PKGBUILD', matrix.pkg), 'sources.env') }}
+          key: arch-pkg-${{ matrix.arch }}-${{ matrix.pkg }}-${{ hashFiles(format('arch/{0}/PKGBUILD', matrix.pkg), 'sources.env') }}
       - name: Restore Arch tool caches
         if: steps.restore.outputs.cache-hit != 'true'
         uses: actions/cache/restore@v6
@@ -141,8 +146,8 @@ jobs:
             /home/builder/.cargo/registry
             /home/builder/.cargo/git
             /home/builder/go/pkg/mod
-          key: arch-tools-${{ matrix.pkg }}-${{ hashFiles(format('arch/{0}/PKGBUILD', matrix.pkg), 'sources.env') }}
-          restore-keys: arch-tools-${{ matrix.pkg }}-
+          key: arch-tools-${{ matrix.arch }}-${{ matrix.pkg }}-${{ hashFiles(format('arch/{0}/PKGBUILD', matrix.pkg), 'sources.env') }}
+          restore-keys: arch-tools-${{ matrix.arch }}-${{ matrix.pkg }}-
       - name: Build Arch package
         if: steps.restore.outputs.cache-hit != 'true'
         run: bash ci/build-arch.sh "${{ matrix.pkg }}" arch-out
@@ -151,7 +156,7 @@ jobs:
         uses: actions/cache/save@v6
         with:
           path: arch-out
-          key: arch-pkg-${{ matrix.pkg }}-${{ hashFiles(format('arch/{0}/PKGBUILD', matrix.pkg), 'sources.env') }}
+          key: arch-pkg-${{ matrix.arch }}-${{ matrix.pkg }}-${{ hashFiles(format('arch/{0}/PKGBUILD', matrix.pkg), 'sources.env') }}
       - name: Save Arch tool caches
         if: steps.restore.outputs.cache-hit != 'true' && github.ref == 'refs/heads/main'
         uses: actions/cache/save@v6
@@ -161,10 +166,10 @@ jobs:
             /home/builder/.cargo/registry
             /home/builder/.cargo/git
             /home/builder/go/pkg/mod
-          key: arch-tools-${{ matrix.pkg }}-${{ hashFiles(format('arch/{0}/PKGBUILD', matrix.pkg), 'sources.env') }}
+          key: arch-tools-${{ matrix.arch }}-${{ matrix.pkg }}-${{ hashFiles(format('arch/{0}/PKGBUILD', matrix.pkg), 'sources.env') }}
       - uses: actions/upload-artifact@v7
         with:
-          name: arch-${{ matrix.pkg }}
+          name: arch-${{ matrix.pkg }}-${{ matrix.arch }}
           path: arch-out/*
           if-no-files-found: error
 
