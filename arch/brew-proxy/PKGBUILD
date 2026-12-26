@@ -10,7 +10,6 @@ pkgdesc='DBus-activated proxy service for a more secure Homebrew setup on Linux'
 arch=('x86_64')
 url="https://codeberg.org/HastD/${pkgname}"
 license=('Apache-2.0' 'CC0-1.0' 'MIT')
-depends=('homebrew' 'dbus' 'polkit')
 makedepends=('meson' 'cargo' 'rust')
 install=brew-proxy.install
 source=(
@@ -28,6 +27,9 @@ build() {
 }
 
 package() {
+  # Declared here (as in upstream Lumaeris/homebrew-arch) so --syncdeps in CI
+  # does not try to resolve our custom homebrew package from Arch's repos.
+  depends=('homebrew' 'dbus' 'polkit')
   DESTDIR="${pkgdir}" meson install -C build
   install -Dm0644 40-brew-proxy.preset -t "${pkgdir}/usr/lib/systemd/system-preset"
 }

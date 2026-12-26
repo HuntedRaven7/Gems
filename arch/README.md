@@ -23,7 +23,7 @@ Version pins come from [`sources.env`](../sources.env); `pkgver` is the pin with
 | `uupd` | `v1.5.10` | [`hecknt/arch-bootc-pkgs`](https://github.com/hecknt/arch-bootc-pkgs) (`pkgs/uupd/PKGBUILD`) by Hec — exact version match, aligned with Renovate | Verified SHA256 |
 | `bootupd` | `v0.4.1` | AUR [`bootupd`](https://aur.archlinux.org/packages/bootupd) by Hec (AUR lags at `0.4.0`); uses release tarball + `PACKAGESYSTEM=pacman` | Verified SHA256 |
 | `lima` | `v2.3.1` | AUR [`lima`](https://aur.archlinux.org/packages/lima) by Enmanuel Moreira (exact version match) | Verified SHA256 |
-| `homebrew` | `v7.0.21` + `UBLUE_BREW_REF` | [`Lumaeris/homebrew-arch`](https://github.com/Lumaeris/homebrew-arch) (`pkgs/homebrew/PKGBUILD`) by Jill Fiore, adapted to pinned release tarballs | Verified SHA256 |
+| `homebrew` | `v7.0.22` + `UBLUE_BREW_REF` | [`Lumaeris/homebrew-arch`](https://github.com/Lumaeris/homebrew-arch) (`pkgs/homebrew/PKGBUILD`) by Jill Fiore, adapted to pinned release tarballs | Verified SHA256 |
 | `brew-proxy` | `v0.4.0` | [`Lumaeris/homebrew-arch`](https://github.com/Lumaeris/homebrew-arch) (`pkgs/brew-proxy/PKGBUILD`) by SmuJayB and Jill Fiore (exact version match) | Verified SHA256 |
 
 Original AUR, `hecknt/arch-bootc-pkgs`, and `Lumaeris/homebrew-arch` maintainer credits are preserved in each PKGBUILD header. No `SKIP` checksums are used: every `sha256sums` value was computed from the exact pinned upstream source. CI verifies the sources on a clean `makepkg` run.
