@@ -19,7 +19,7 @@ Version pins come from [`sources.env`](../sources.env); `pkgver` is the pin with
 | --- | --- | --- | --- |
 | `geode` | `v0.3.0` | New Python/pyproject recipe based on `packages/geode/debian/` | Verified SHA256 |
 | `bootc` | `v1.17.6` | [`hecknt/arch-bootc-pkgs`](https://github.com/hecknt/arch-bootc-pkgs) (`pkgs/bootc/PKGBUILD`) by Hec — authoritative Arch recipe, aligned with Renovate (`x86_64`/`aarch64`, `git+` source, openssl-3 pkgconfig) | Verified SHA256 (Hec's; matches `git archive` of tag `v1.17.6`) |
-| `voxtype` | `v1.3.2` | AUR [`voxtype`](https://aur.archlinux.org/packages/voxtype) by Peter Jackson (exact version match) | Verified SHA256 |
+| `voxtype` | `v1.4.1` | AUR [`voxtype`](https://aur.archlinux.org/packages/voxtype) by Peter Jackson (exact version match) | Verified SHA256 |
 | `uupd` | `v1.5.10` | [`hecknt/arch-bootc-pkgs`](https://github.com/hecknt/arch-bootc-pkgs) (`pkgs/uupd/PKGBUILD`) by Hec — exact version match, aligned with Renovate | Verified SHA256 |
 | `bootupd` | `v0.4.1` | AUR [`bootupd`](https://aur.archlinux.org/packages/bootupd) by Hec (AUR lags at `0.4.0`); uses release tarball + `PACKAGESYSTEM=pacman` | Verified SHA256 |
 | `lima` | `v2.3.1` | AUR [`lima`](https://aur.archlinux.org/packages/lima) by Enmanuel Moreira (exact version match) | Verified SHA256 |
@@ -29,6 +29,17 @@ Version pins come from [`sources.env`](../sources.env); `pkgver` is the pin with
 Original AUR, `hecknt/arch-bootc-pkgs`, and `Lumaeris/homebrew-arch` maintainer credits are preserved in each PKGBUILD header. No `SKIP` checksums are used: every `sha256sums` value was computed from the exact pinned upstream source. CI verifies the sources on a clean `makepkg` run.
 
 `.SRCINFO` files for `bootc` and `uupd` are copied verbatim from `hecknt/arch-bootc-pkgs` at the same `pkgver`/`pkgrel` and metadata. CI runs `makepkg --printsrcinfo` for every PKGBUILD and publishes the generated files under `https://quinn.tarxz.zip/gems/arch/srcinfo/` for AUR submission; local `makepkg` is not needed to update them.
+
+## Architecture availability
+
+| Package | Architectures | Note |
+| --- | --- | --- |
+| `bootc`, `bootupd`, `uupd`, `voxtype` | `x86_64`, `aarch64` | `bootupd` adds `aarch64` in Gems' PKGBUILD; the others already declare it upstream. |
+| `geode` | `any` | Pure Python package; built once on `x86_64`. |
+| `lima` | `x86_64` | Upstream AUR PKGBUILD declares `x86_64` only. |
+| `homebrew`, `brew-proxy` | `x86_64` | Upstream `Lumaeris/homebrew-arch` PKGBUILDs declare `x86_64` only; the pinned Universal Blue Homebrew tree is x86_64-focused. |
+
+Both architectures are built natively in CI (`ubuntu-latest` with `archlinux:latest` for `x86_64`, `ubuntu-24.04-arm` with `ghcr.io/pkgforge-dev/archlinux:aarch64` for `aarch64`) and published into the same signed `gems.db.tar.gz`, so pacman's `Architecture = auto` selects the matching package.
 
 ## Left to other repos (intentionally not duplicated)
 
