@@ -163,7 +163,8 @@ fi
 exec cargo "$@"
 EOF
   chmod +x "${work}/cargo-test-wrapper"
-  export CARGO="${work}/cargo-test-wrapper"
+  # dpkg-buildpackage sanitizes the environment; -e preserves CARGO for rules.
+  build_opts+=(-eCARGO="${work}/cargo-test-wrapper")
 fi
 
 (

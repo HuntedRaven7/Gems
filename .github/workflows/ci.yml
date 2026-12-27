@@ -123,6 +123,13 @@ jobs:
           # Architecture-independent package only needs to be built once.
           - arch: aarch64
             pkg: geode
+          # Upstream PKGBUILDs declare x86_64 only.
+          - arch: aarch64
+            pkg: lima
+          - arch: aarch64
+            pkg: homebrew
+          - arch: aarch64
+            pkg: brew-proxy
     steps:
       - uses: actions/checkout@v7
       - name: Install base build tools
