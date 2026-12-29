@@ -172,17 +172,14 @@ jobs:
             /home/builder/go/pkg/mod
           key: arch-tools-${{ matrix.arch }}-${{ matrix.pkg }}-${{ hashFiles(format('arch/{0}/PKGBUILD', matrix.pkg), 'sources.env') }}
           restore-keys: arch-tools-${{ matrix.arch }}-${{ matrix.pkg }}-
-      - name: Download Fristad keyring for fristad-settings
-        if: matrix.pkg == 'fristad-settings'
-        uses: actions/download-artifact@v8
-        with:
-          name: arch-fristad-keyring-${{ matrix.arch }}
-          path: arch-out
       - name: Build Arch package
         if: steps.restore.outputs.cache-hit != 'true'
         run: |
           if [[ "${{ matrix.pkg }}" == "fristad-settings" ]]; then
-            bash ci/build-arch.sh "${{ matrix.pkg }}" arch-out fristad-keyring
+            # Build fristad-keyring locally so this job does not depend on a
+            # sibling matrix job's artifact (which a cache hit can skip).
+            bash ci/build-arch.sh fristad-keyring arch-out
+            bash ci/build-arch.sh fristad-settings arch-out fristad-keyring
           else
             bash ci/build-arch.sh "${{ matrix.pkg }}" arch-out
           fi
@@ -224,15 +221,20 @@ jobs:
           useradd -m -G wheel -s /bin/bash builder
           printf '%s\n' '%wheel ALL=(ALL:ALL) NOPASSWD: ALL' > /etc/sudoers.d/wheel
           chmod 440 /etc/sudoers.d/wheel
-      - name: Download Fristad keyring and settings artifacts
+      - name: Download Fristad settings artifact
+        continue-on-error: true
         uses: actions/download-artifact@v8
-        with:
-          name: arch-fristad-keyring-x86_64
-          path: arch-out
-      - uses: actions/download-artifact@v8
         with:
           name: arch-fristad-settings-x86_64
           path: arch-out
+      - name: Ensure Fristad keyring and settings packages
+        run: |
+          if ! compgen -G 'arch-out/fristad-keyring-*.pkg.tar.zst' >/dev/null; then
+            bash ci/build-arch.sh fristad-keyring arch-out
+          fi
+          if ! compgen -G 'arch-out/fristad-settings-*.pkg.tar.zst' >/dev/null; then
+            bash ci/build-arch.sh fristad-settings arch-out fristad-keyring
+          fi
       - name: Restore built Arch package
         id: restore
         uses: actions/cache/restore@v6
