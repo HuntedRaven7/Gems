@@ -39,7 +39,7 @@ Original AUR, `hecknt/arch-bootc-pkgs`, and `Lumaeris/homebrew-arch` maintainer 
 | `lima` | `x86_64` | Upstream AUR PKGBUILD declares `x86_64` only. |
 | `homebrew`, `brew-proxy` | `x86_64` | Upstream `Lumaeris/homebrew-arch` PKGBUILDs declare `x86_64` only; the pinned Universal Blue Homebrew tree is x86_64-focused. |
 
-Both architectures are built natively in CI (`ubuntu-latest` with `archlinux:latest` for `x86_64`, `ubuntu-24.04-arm` with `ghcr.io/pkgforge-dev/archlinux:aarch64` for `aarch64`) and published into the same signed `gems.db.tar.gz`, so pacman's `Architecture = auto` selects the matching package.
+Both architectures are built natively in CI (`ubuntu-latest` with `archlinux:latest` for `x86_64`, `ubuntu-24.04-arm` with `ghcr.io/pkgforge-dev/archlinux:aarch64` for `aarch64`) and published as two signed databases, since a single pacman DB can only list one entry per package name: `Server = https://quinn.tarxz.zip/gems/arch` for `x86_64` and `Server = https://quinn.tarxz.zip/gems/arch/aarch64` for `aarch64` (both include `any` packages).
 
 ## Left to other repos (intentionally not duplicated)
 
