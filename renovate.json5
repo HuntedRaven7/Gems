@@ -1,25 +1,45 @@
 {
   $schema: "https://docs.renovatebot.com/renovate-schema.json",
   extends: ["config:recommended"],
+  dependencyDashboard: { enabled: true },
   customManagers: [
     {
+      // NOTE: matchStrings must not use ^/$ line anchors. Renovate applies
+      // them to the whole file without multiline mode, so "^...$" only
+      // matches a single-line file. That is why sources.env pins were
+      // never detected (dashboard showed zero sources.env dependencies),
+      // while the single-line toolchain files updated fine.
       customType: "regex",
-      managerFilePatterns: ["/(^|/)sources\\.env$/"],
+      managerFilePatterns: ["/sources\\.env$/"],
       matchStrings: [
-        "^[A-Z0-9_]+_VERSION=(?<currentValue>[^\\s#]+)\\s+# renovate: datasource=(?<datasource>[^\\s]+) depName=(?<depName>[^\\s]+)(?:\\s+registryUrl=(?<registryUrl>[^\\s]+))?$",
+        "[A-Z0-9_]+_VERSION=(?<currentValue>[^\\s#]+)\\s+# renovate: datasource=(?<datasource>[^\\s]+) depName=(?<depName>[^\\s]+)(?:\\s+registryUrl=(?<registryUrl>[^\\s]+))?",
       ],
       extractVersionTemplate: "^v?(?<version>.*)$",
     },
     {
       customType: "regex",
-      managerFilePatterns: ["/(^|/)sources\\.env$/"],
+      managerFilePatterns: ["/sources\\.env$/"],
       matchStrings: [
-        "^[A-Z0-9_]+_REF=(?<currentDigest>[^\\s#]+)\\s+# renovate: datasource=git-refs depName=(?<depName>[^\\s]+)$",
+        "[A-Z0-9_]+_REF=(?<currentDigest>[^\\s#]+)\\s+# renovate: datasource=git-refs depName=(?<depName>[^\\s]+)",
       ],
       datasourceTemplate: "git-refs",
       currentValueTemplate: "main",
       packageNameTemplate: "https://github.com/{{{depName}}}",
       versioningTemplate: "digest",
+    },
+    {
+      // Arch PKGBUILDs carry the same pin as sources.env (without the
+      // leading "v"). Managing both files under the same depName puts the
+      // sources.env bump and the pkgver bump in a single Renovate PR.
+      // sha256sums cannot be derived by Renovate: CI (makepkg source
+      // verification + ci/validate.sh pin sync) fails until a maintainer
+      // updates the checksum in that PR. That is deliberate — no SKIP.
+      customType: "regex",
+      managerFilePatterns: ["/PKGBUILD$/"],
+      matchStrings: [
+        "pkgver=(?<currentValue>[^\\s#]+)\\s+# renovate: datasource=(?<datasource>[^\\s]+) depName=(?<depName>[^\\s]+)(?:\\s+registryUrl=(?<registryUrl>[^\\s]+))?",
+      ],
+      extractVersionTemplate: "^v?(?<version>.*)$",
     },
     {
       customType: "regex",
@@ -38,9 +58,12 @@
   ],
   packageRules: [
     {
+      // One PR per upstream package (sources.env + PKGBUILD together),
+      // not one grouped PR for every pin: a single breaking bump must not
+      // block all the others, and checksums are reviewed per package.
       matchManagers: ["custom.regex"],
-      groupName: "upstream releases",
       labels: ["upstream"],
+      automerge: false,
     },
     {
       matchManagers: ["github-actions"],

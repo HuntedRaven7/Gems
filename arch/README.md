@@ -11,7 +11,7 @@ arch/voxtype/voxtype.install      install script (adapted from AUR voxtype)
 arch/README.md                    this document
 ```
 
-Version pins come from [`sources.env`](../sources.env); `pkgver` is the pin without the leading `v` and carries a `# renovate: datasource=github-releases depName=...` annotation when synced from an authoritative upstream recipe. When Renovate bumps a pin, update `pkgver`, `source=()`, and `sha256sums` in the matching PKGBUILD together (and its `.SRCINFO` if present).
+Version pins come from [`sources.env`](../sources.env); `pkgver` is the pin without the leading `v` and always carries a `# renovate: datasource=... depName=...` annotation, so Renovate bumps `sources.env` and `pkgver` in the same PR. Renovate cannot derive `sha256sums`: update the checksum (and `.SRCINFO` if present) in that PR before merging — CI fails on the stale checksum, and `ci/validate.sh` fails if `pkgver` and the `sources.env` pin ever diverge.
 
 ## Packages managed here
 
