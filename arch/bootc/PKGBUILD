@@ -2,7 +2,7 @@
 # Adapted for Gems from https://github.com/hecknt/arch-bootc-pkgs (pkgs/bootc/PKGBUILD).
 # Gems Maintainers <gems@users.noreply.github.com>
 pkgname=bootc
-pkgver=1.17.6 # renovate: datasource=github-releases depName=bootc-dev/bootc
+pkgver=1.17.7 # renovate: datasource=github-releases depName=bootc-dev/bootc
 pkgrel=1
 pkgdesc="Boot and upgrade via container images"
 arch=('x86_64' 'aarch64')
