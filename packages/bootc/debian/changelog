@@ -1,3 +1,9 @@
+bootc (1.17.7-1) unstable; urgency=medium
+
+  * New upstream release 1.17.7.
+
+ -- Gems Maintainers <gems@users.noreply.github.com>  Tue, 29 Dec 2026 00:00:00 +0000
+
 bootc (1.17.6-1) unstable; urgency=medium
 
   * New upstream release 1.17.6.
