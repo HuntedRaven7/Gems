@@ -164,7 +164,10 @@ gems_build_repo() {
     exit 1
   fi
   pkgs=("${dest}"/*"${pkg_ext}")
-  ((${#pkgs[@]})) || { echo "publish-arch: no packages for $dest" >&2; exit 1; }
+  if ((${#pkgs[@]} == 0)); then
+    echo "publish-arch: no packages for $dest; skipping empty channel"
+    return 0
+  fi
   for pkg in "${pkgs[@]}"; do
     repo_pkgs+=("${pkg##*/}")
   done
