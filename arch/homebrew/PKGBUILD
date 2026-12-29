@@ -47,7 +47,7 @@ build() {
 }
 
 package() {
-  cp -a ublue-brew-15d3e6968ee007cfda0ea4704f5f97198a0ff804/system_files/. \
+  cp -a brew-15d3e6968ee007cfda0ea4704f5f97198a0ff804/system_files/. \
     "${pkgdir}/"
   tar --zstd -cf "${pkgdir}/usr/share/${pkgname}.tar.zst" \
     "home/linuxbrew/.linuxbrew"
