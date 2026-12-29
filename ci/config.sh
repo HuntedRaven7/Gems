@@ -16,7 +16,7 @@ GEMS_ARCH_PENDING_CHECKSUMS=()
 # Established Gems toolset ships straight to the stable Arch channel (and the
 # legacy /gems/arch alias). New entries such as paru and the Fristad core
 # packages land in testing first and reach stable only by promotion.
-GEMS_ARCH_STABLE_PACKAGES=(bootc brew-proxy bootupd geode homebrew lima uupd voxtype)
+GEMS_ARCH_STABLE_PACKAGES=(bootc brew-proxy bootupd geode homebrew lima uupd voxtype paru fristad-settings fristad-keyring fristad)
 GEMS_ARCH_CHANNELS=(stable testing)
 GEMS_ARCH_DEFAULT_CHANNEL=stable
 
