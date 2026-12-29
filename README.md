@@ -45,9 +45,9 @@ renovate.json5           Renovate configuration
 2. Backports are rebuilt in `debian:<suite>` containers, oldest dependency first as listed in `backports/manifest.json`.
 3. Every package is built for every suite in a fresh container by installing its declared Build-Depends and running `dpkg-buildpackage -us -uc -b`. Upstream test suites run through `dh_auto_test`; lintian errors fail the build, warnings are reported.
 4. The `arch` matrix builds the pinned PKGBUILDs natively for `x86_64` and `aarch64` in Arch Linux containers as an unprivileged user, caching built packages and toolchains.
-5. On `main`, all artifacts are assembled into a signed APT repository and a signed Arch pacman database, then deployed to the user site at `https://quinn.tarxz.zip/gems`.
+5. On `main`, all artifacts are assembled into a signed APT repository and a signed Arch pacman database, then deployed to the user site at `https://edward.tarxz.zip/gems`.
 
-Ubuntu packages are built in `ubuntu:26.04` / `ubuntu:26.10` containers and published as `resolute` / `stonking`. Use the codename in the APT source line, e.g. `deb ... https://quinn.tarxz.zip/gems resolute main`.
+Ubuntu packages are built in `ubuntu:26.04` / `ubuntu:26.10` containers and published as `resolute` / `stonking`. Use the codename in the APT source line, e.g. `deb ... https://edward.tarxz.zip/gems resolute main`.
 
 Backport suites and individual package builds are cached with GitHub Actions cache. Keys include upstream pins, donor versions, suite, package name, and hashes of the relevant build files, so a version bump or packaging change rebuilds that target and saves a new cache. Cache writes from pull requests are enabled with `GEMS_CACHE_WRITE_ON_PR=true`; set it to `false` after merge so only `main` writes caches.
 
@@ -67,31 +67,31 @@ Ubuntu 26.04 (`resolute`) needs only `wlroots` and `cpptrace` backports from Deb
 
 ```sh
 sudo install -m 0755 -d /etc/apt/keyrings
-curl -fsSL https://quinn.tarxz.zip/gems/repo.gpg \
+curl -fsSL https://edward.tarxz.zip/gems/repo.gpg \
   | sudo gpg --dearmor -o /etc/apt/keyrings/gems.gpg
-echo "deb [signed-by=/etc/apt/keyrings/gems.gpg arch=amd64] https://quinn.tarxz.zip/gems stable main" \
+echo "deb [signed-by=/etc/apt/keyrings/gems.gpg arch=amd64] https://edward.tarxz.zip/gems stable main" \
   | sudo tee /etc/apt/sources.list.d/gems.list
 sudo apt update
 sudo apt install bootc
 ```
 
-Replace `stable` with `testing`, `sid`, `resolute` (Ubuntu 26.04), or `stonking` (Ubuntu 26.10) as needed. `InRelease` is signed by the key exported to `repo.gpg`. The repository is served from the user site at `https://quinn.tarxz.zip/gems`.
+Replace `stable` with `testing`, `sid`, `resolute` (Ubuntu 26.04), or `stonking` (Ubuntu 26.10) as needed. `InRelease` is signed by the key exported to `repo.gpg`. The repository is served from the user site at `https://edward.tarxz.zip/gems`.
 
 ### Arch Linux
 
 ```sh
-curl -fsSL https://quinn.tarxz.zip/gems/repo.gpg.asc -o /tmp/gems-key.asc
+curl -fsSL https://edward.tarxz.zip/gems/repo.gpg.asc -o /tmp/gems-key.asc
 sudo pacman-key --add /tmp/gems-key.asc
 sudo pacman-key --lsign-key 652ACCB51DC2BF37158B7E350ECBDB17AEE9F8E7
 # Add to /etc/pacman.conf:
 # [gems]
 # SigLevel = Required DatabaseOptional
-# Server = https://quinn.tarxz.zip/gems/arch
+# Server = https://edward.tarxz.zip/gems/arch
 sudo pacman -Sy
 sudo pacman -S geode
 ```
 
-The pacman database (`gems.db.tar.gz`) is signed with the same GPG key; individual packages are unsigned (`Required DatabaseOptional`). CI-generated `.SRCINFO` files for every PKGBUILD are published under `https://quinn.tarxz.zip/gems/arch/srcinfo/`.
+The pacman database (`gems.db.tar.gz`) is signed with the same GPG key; individual packages are unsigned (`Required DatabaseOptional`). CI-generated `.SRCINFO` files for every PKGBUILD are published under `https://edward.tarxz.zip/gems/arch/srcinfo/`.
 
 ## Local builds
 
