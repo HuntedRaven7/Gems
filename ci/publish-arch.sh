@@ -223,13 +223,13 @@ gems_refresh_alias() {
     "${stable_x86}/${repo_name}.db" "${stable_x86}/${repo_name}.db.tar.gz" \
     "${stable_x86}/${repo_name}.db.sig" "${stable_x86}/${repo_name}.db.tar.gz.sig" \
     "${stable_x86}/${repo_name}.files" "${stable_x86}/${repo_name}.files.tar.gz")
-  ((${#stable_files[@]})) && cp -a "${stable_files[@]}" "${arch_dir}/"
+  if ((${#stable_files[@]})); then cp -a "${stable_files[@]}" "${arch_dir}/"; fi
   local arm_files=("${stable_arm}"/*"${pkg_ext}" \
     "${stable_arm}"/*"${pkg_ext}.sig" "${stable_arm}"/*"${pkg_ext}.asc" \
     "${stable_arm}/${repo_name}.db" "${stable_arm}/${repo_name}.db.tar.gz" \
     "${stable_arm}/${repo_name}.db.sig" "${stable_arm}/${repo_name}.db.tar.gz.sig" \
     "${stable_arm}/${repo_name}.files" "${stable_arm}/${repo_name}.files.tar.gz")
-  ((${#arm_files[@]})) && cp -a "${arm_files[@]}" "${arch_dir}/aarch64/"
+  if ((${#arm_files[@]})); then cp -a "${arm_files[@]}" "${arch_dir}/aarch64/"; fi
 }
 
 gems_write_index() {
