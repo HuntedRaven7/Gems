@@ -43,6 +43,7 @@ jobs:
           github-token: ${{ github.token }}
           path: artifacts/arch
       - name: Download paru artifact
+        continue-on-error: true
         uses: actions/download-artifact@v8
         with:
           name: arch-paru-x86_64
