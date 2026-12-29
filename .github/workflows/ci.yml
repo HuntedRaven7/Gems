@@ -172,9 +172,20 @@ jobs:
             /home/builder/go/pkg/mod
           key: arch-tools-${{ matrix.arch }}-${{ matrix.pkg }}-${{ hashFiles(format('arch/{0}/PKGBUILD', matrix.pkg), 'sources.env') }}
           restore-keys: arch-tools-${{ matrix.arch }}-${{ matrix.pkg }}-
+      - name: Download Fristad keyring for fristad-settings
+        if: matrix.pkg == 'fristad-settings'
+        uses: actions/download-artifact@v8
+        with:
+          name: arch-fristad-keyring-${{ matrix.arch }}
+          path: arch-out
       - name: Build Arch package
         if: steps.restore.outputs.cache-hit != 'true'
-        run: bash ci/build-arch.sh "${{ matrix.pkg }}" arch-out
+        run: |
+          if [[ "${{ matrix.pkg }}" == "fristad-settings" ]]; then
+            bash ci/build-arch.sh "${{ matrix.pkg }}" arch-out fristad-keyring
+          else
+            bash ci/build-arch.sh "${{ matrix.pkg }}" arch-out
+          fi
       - name: Save built Arch package
         if: steps.restore.outputs.cache-hit != 'true' && (github.ref == 'refs/heads/main' || vars.GEMS_CACHE_WRITE_ON_PR == 'true')
         uses: actions/cache/save@v6
