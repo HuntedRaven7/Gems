@@ -129,13 +129,15 @@ case "$mode" in
       dch -b -v "${version}+gems1" --force-distribution -D unstable \
         "Rebuild for the Gems repository (${suite})."
     )
-    # Sid's gnupg2 and gnupg can briefly be out of sync with each other, and
-    # sid's libarchive 3.8.12 regresses cpio symlink parsing in ostree's test
-    # suite; keep the target suite's consistent GnuPG and libarchive sets when
-    # installing donor build deps.
+    # Sid's gnupg2 and gnupg can briefly be out of sync with each other; keep
+    # the target suite's consistent GnuPG set when installing donor build deps.
+    # Ostree additionally needs the target suite's libarchive: sid's 3.8.12
+    # regresses cpio symlink parsing in ostree's test-libarchive.sh.
     if [[ "$suite" != sid ]]; then
+      pin_packages="gnupg* gpg* dirmngr pinentry* scdaemon"
+      [[ "$name" == ostree ]] && pin_packages+=" libarchive*"
       cat > /etc/apt/preferences.d/gems-suite-pin <<EOF
-Package: gnupg* gpg* dirmngr pinentry* scdaemon libarchive*
+Package: ${pin_packages}
 Pin: release n=$(gems_suite_codename "$suite")
 Pin-Priority: 1001
 EOF
