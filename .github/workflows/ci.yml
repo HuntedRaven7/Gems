@@ -61,7 +61,7 @@ jobs:
                 printf "%s %s\n" "$arch" "$pkg"
               done
             done
-          ' | jq -R -s 'split("\n")[:-1] | map(split(" ") | {arch: .[0], pkg: .[1]})')"
+          ' | jq -R -sc 'split("\n")[:-1] | map(split(" ") | {arch: .[0], pkg: .[1]})')"
           packages="$(bash -c 'source ci/config.sh; printf "%s\n" "${GEMS_PACKAGES[@]}"' \
             | jq -R -s 'split("\n")[:-1]')"
           suites="$(bash -c 'source ci/config.sh; printf "%s\n" "${GEMS_SUITES[@]}"' \
