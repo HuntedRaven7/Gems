@@ -209,7 +209,9 @@ jobs:
   # so it runs as a separate x86_64-only job after those artifacts exist.
   arch-fristad:
     if: github.event_name != 'pull_request' && (github.event_name != 'workflow_dispatch' || inputs.promote_arch == '') && !contains(fromJSON(needs.matrix.outputs.arch_pending), 'fristad')
-    needs: [validate, matrix, arch]
+    # Builds its own keyring/settings dependencies locally, so it need not wait
+    # for the unrelated Gems arch matrix (including slow Rust/aarch64 builds).
+    needs: [validate, matrix]
     runs-on: ubuntu-latest
     container: archlinux:latest
     timeout-minutes: 180
