@@ -142,7 +142,7 @@ case "$mode" in
       [[ "$name" == composefs ]] && pin_packages+=" libssl* openssl*"
       cat > /etc/apt/preferences.d/gems-suite-pin <<EOF
 Package: ${pin_packages}
-Pin: release n=$(gems_suite_codename "$suite")
+Pin: release n=$(gems_suite_codename "$suite"),n=$(gems_suite_codename "$suite")-security
 Pin-Priority: 1001
 EOF
     fi
