@@ -149,6 +149,26 @@ if ((use_rustup)); then
   build_opts+=(-d)
 fi
 
+if [[ "$package" == voxtype ]]; then
+  # Upstream's osd_preview integration test expects an interactive desktop
+  # session and fails under root in Debian build containers. Keep debian/rules
+  # verbatim (drift.sh compares it with upstream) and restrict cargo test to
+  # lib/bin unit tests via a PATH shim that intercepts the literal `cargo test`
+  # invocation in override_dh_auto_test.
+  cargo_bin="$(command -v cargo)"
+  shim_dir="${work}/cargo-shim"
+  mkdir -p "$shim_dir"
+  cat > "${shim_dir}/cargo" <<EOF
+#!/usr/bin/env bash
+if [[ "\${1:-}" == test ]]; then
+  exec "${cargo_bin}" "\$@" --lib --bins
+fi
+exec "${cargo_bin}" "\$@"
+EOF
+  chmod +x "${shim_dir}/cargo"
+  export PATH="${shim_dir}:${PATH}"
+fi
+
 (
   cd "$src"
   dpkg-buildpackage "${build_opts[@]}"

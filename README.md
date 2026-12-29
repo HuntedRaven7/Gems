@@ -44,7 +44,7 @@ renovate.json5           Renovate configuration
 1. `ci/validate.sh` checks pins, metadata, scripts, and the backport manifest.
 2. Backports are rebuilt in `debian:<suite>` containers, oldest dependency first as listed in `backports/manifest.json`.
 3. Every package is built for every suite in a fresh container by installing its declared Build-Depends and running `dpkg-buildpackage -us -uc -b`. Upstream test suites run through `dh_auto_test`; lintian errors fail the build, warnings are reported.
-4. The `arch` matrix builds the pinned PKGBUILDs in an Arch Linux container as an unprivileged user, caching built packages and toolchains.
+4. The `arch` matrix builds the pinned PKGBUILDs natively for `x86_64` and `aarch64` in Arch Linux containers as an unprivileged user, caching built packages and toolchains.
 5. On `main`, all artifacts are assembled into a signed APT repository and a signed Arch pacman database, then deployed to the user site at `https://quinn.tarxz.zip/gems`.
 
 Ubuntu packages are built in `ubuntu:26.04` / `ubuntu:26.10` containers and published as `resolute` / `stonking`. Use the codename in the APT source line, e.g. `deb ... https://quinn.tarxz.zip/gems resolute main`.

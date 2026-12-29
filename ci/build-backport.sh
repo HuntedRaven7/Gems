@@ -131,12 +131,32 @@ case "$mode" in
     )
     # Sid's gnupg2 and gnupg can briefly be out of sync with each other; keep
     # the target suite's consistent GnuPG set when installing donor build deps.
+    # A few donor packages also need target-suite libraries to build and
+    # install cleanly on the target suite:
+    # - ostree: libarchive 3.8.12 (in sid and stable-security) regresses cpio
+    #   symlink parsing in tests/test-libarchive.sh, so pin to stable main's
+    #   earlier libarchive only.
+    # - composefs: sid builds against OpenSSL 4 (libssl4), which stable lacks.
     if [[ "$suite" != sid ]]; then
-      cat > /etc/apt/preferences.d/gems-gnupg-pin <<EOF
+      codename="$(gems_suite_codename "$suite")"
+      cat > /etc/apt/preferences.d/gems-suite-pin <<EOF
 Package: gnupg* gpg* dirmngr pinentry* scdaemon
-Pin: release n=$(gems_suite_codename "$suite")
+Pin: release n=${codename},n=${codename}-security
 Pin-Priority: 1001
 EOF
+      if [[ "$name" == ostree ]]; then
+        cat > /etc/apt/preferences.d/gems-ostree-pin <<EOF
+Package: libarchive*
+Pin: release n=${codename}
+Pin-Priority: 1001
+EOF
+      elif [[ "$name" == composefs ]]; then
+        cat > /etc/apt/preferences.d/gems-composefs-pin <<EOF
+Package: libssl* openssl*
+Pin: release n=${codename},n=${codename}-security
+Pin-Priority: 1001
+EOF
+      fi
     fi
     mapfile -t build_deps < <(gems_build_depends "$src/debian/control")
     apt-get install -y -t "$target" --no-install-recommends "${build_deps[@]}"
