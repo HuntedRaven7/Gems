@@ -161,7 +161,6 @@ if [[ "$package" == voxtype ]]; then
   cat > "${shim_dir}/cargo" <<EOF
 #!/usr/bin/env bash
 if [[ "\${1:-}" == test ]]; then
-  shift
   exec "${cargo_bin}" "\$@" --lib --bins
 fi
 exec "${cargo_bin}" "\$@"
