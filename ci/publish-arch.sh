@@ -207,29 +207,33 @@ gems_generate_srcinfo() {
 # Point the legacy /gems/arch (and /gems/arch/aarch64) URLs at the exact stable
 # artifacts and signed database for backwards compatibility.
 gems_refresh_alias() {
-  local f
-  for f in "${arch_dir}"/*; do
-    [[ -f "$f" || -L "$f" ]] || continue
-    rm -f "$f"
-  done
-  mkdir -p "${arch_dir}/aarch64"
-  for f in "${arch_dir}/aarch64"/*; do
-    [[ -f "$f" || -L "$f" ]] || continue
-    rm -f "$f"
+  local f dest
+  for dest in "${arch_dir}" "${arch_dir}/aarch64"; do
+    mkdir -p "$dest"
+    for f in "$dest"/*; do
+      [[ -f "$f" || -L "$f" ]] || continue
+      rm -f "$f"
+    done
   done
   shopt -s nullglob
-  local stable_files=("${stable_x86}"/*"${pkg_ext}" \
+  local candidates=()
+  for f in "${stable_x86}"/*"${pkg_ext}" \
     "${stable_x86}"/*"${pkg_ext}.sig" "${stable_x86}"/*"${pkg_ext}.asc" \
-    "${stable_x86}/${repo_name}.db" "${stable_x86}/${repo_name}.db.tar.gz" \
-    "${stable_x86}/${repo_name}.db.sig" "${stable_x86}/${repo_name}.db.tar.gz.sig" \
-    "${stable_x86}/${repo_name}.files" "${stable_x86}/${repo_name}.files.tar.gz")
-  if ((${#stable_files[@]})); then cp -a "${stable_files[@]}" "${arch_dir}/"; fi
-  local arm_files=("${stable_arm}"/*"${pkg_ext}" \
+    "${stable_x86}"/"${repo_name}".db "${stable_x86}"/"${repo_name}".db.tar.gz \
+    "${stable_x86}"/"${repo_name}".db.sig "${stable_x86}"/"${repo_name}".db.tar.gz.sig \
+    "${stable_x86}"/"${repo_name}".files "${stable_x86}"/"${repo_name}".files.tar.gz; do
+    [[ -f "$f" || -L "$f" ]] && candidates+=("$f")
+  done
+  ((${#candidates[@]})) && cp -a "${candidates[@]}" "${arch_dir}/"
+  candidates=()
+  for f in "${stable_arm}"/*"${pkg_ext}" \
     "${stable_arm}"/*"${pkg_ext}.sig" "${stable_arm}"/*"${pkg_ext}.asc" \
-    "${stable_arm}/${repo_name}.db" "${stable_arm}/${repo_name}.db.tar.gz" \
-    "${stable_arm}/${repo_name}.db.sig" "${stable_arm}/${repo_name}.db.tar.gz.sig" \
-    "${stable_arm}/${repo_name}.files" "${stable_arm}/${repo_name}.files.tar.gz")
-  if ((${#arm_files[@]})); then cp -a "${arm_files[@]}" "${arch_dir}/aarch64/"; fi
+    "${stable_arm}"/"${repo_name}".db "${stable_arm}"/"${repo_name}".db.tar.gz \
+    "${stable_arm}"/"${repo_name}".db.sig "${stable_arm}"/"${repo_name}".db.tar.gz.sig \
+    "${stable_arm}"/"${repo_name}".files "${stable_arm}"/"${repo_name}".files.tar.gz; do
+    [[ -f "$f" || -L "$f" ]] && candidates+=("$f")
+  done
+  if ((${#candidates[@]})); then cp -a "${candidates[@]}" "${arch_dir}/aarch64/"; fi
 }
 
 gems_write_index() {
