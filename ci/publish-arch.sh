@@ -105,6 +105,7 @@ gems_copy_pkg() {
   arch="$(gems_arch_of "$src")" || { echo "publish-arch: unrecognized package architecture: $src" >&2; return 1; }
   mkdir -p "$dest"
   target="${dest}/${src##*/}"
+  if [[ -e $target && $(readlink -f -- "$src") == $(readlink -f -- "$target") ]]; then return 0; fi
   gems_prune_older "$dest" "$target" "$name" "$arch"
   cp "$src" "$target"
   local ext
