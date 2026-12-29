@@ -43,6 +43,26 @@ for package in "${GEMS_PACKAGES[@]}"; do
   fi
 done
 
+# Arch PKGBUILDs must carry the same pin as sources.env, with a Renovate
+# annotation so both files bump in one PR. Without this gate a sources.env
+# bump leaves arch/<pkg> silently stale (the voxtype 1.4.1 incident).
+for pkgbuild in "${GEMS_ROOT}"/arch/*/PKGBUILD; do
+  package="$(basename "$(dirname "$pkgbuild")")"
+  pin="$(gems_package_version "$package")"
+  [[ -n "$pin" ]] || fail "arch/${package}: no sources.env pin"
+  pkgver="$(sed -n 's/^pkgver=\([^[:space:]#]*\).*/\1/p' "$pkgbuild" | head -n1)"
+  [[ "$pkgver" == "${pin#v}" ]] \
+    || fail "arch/${package}: pkgver ${pkgver} does not match sources.env pin ${pin} (update pkgver and sha256sums)"
+  grep -Eq "^pkgver=[^[:space:]#]+ # renovate: datasource=[^[:space:]]+ depName=$(gems_package_repo "$package")([[:space:]]|$)" "$pkgbuild" \
+    || fail "arch/${package}: pkgver line missing Renovate annotation for $(gems_package_repo "$package")"
+  srcinfo="${GEMS_ROOT}/arch/${package}/.SRCINFO"
+  if [[ -f "$srcinfo" ]]; then
+    srcinfo_ver="$(sed -n 's/^[[:space:]]*pkgver = //p' "$srcinfo" | head -n1)"
+    [[ "$srcinfo_ver" == "$pkgver" ]] \
+      || fail "arch/${package}: .SRCINFO pkgver ${srcinfo_ver} does not match PKGBUILD ${pkgver}"
+  fi
+done
+
 if [[ -f "${GEMS_ROOT}/backports/manifest.json" ]]; then
   while IFS=$'\t' read -r name mode version_var; do
     [[ "$mode" == upstream ]] || continue

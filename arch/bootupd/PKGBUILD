@@ -6,7 +6,7 @@
 # the sha256sum is directly verifiable by makepkg.
 
 pkgname=bootupd
-pkgver=0.4.1
+pkgver=0.4.1 # renovate: datasource=github-releases depName=coreos/bootupd
 pkgrel=1
 pkgdesc='Bootloader updater'
 arch=('x86_64' 'aarch64' 'i686' 'armv6h' 'armv7h')
