@@ -133,18 +133,30 @@ case "$mode" in
     # the target suite's consistent GnuPG set when installing donor build deps.
     # A few donor packages also need target-suite libraries to build and
     # install cleanly on the target suite:
-    # - ostree: sid's libarchive 3.8.12 regresses cpio symlink parsing in
-    #   tests/test-libarchive.sh.
+    # - ostree: libarchive 3.8.12 (in sid and stable-security) regresses cpio
+    #   symlink parsing in tests/test-libarchive.sh, so pin to stable main's
+    #   earlier libarchive only.
     # - composefs: sid builds against OpenSSL 4 (libssl4), which stable lacks.
     if [[ "$suite" != sid ]]; then
-      pin_packages="gnupg* gpg* dirmngr pinentry* scdaemon"
-      [[ "$name" == ostree ]] && pin_packages+=" libarchive*"
-      [[ "$name" == composefs ]] && pin_packages+=" libssl* openssl*"
+      codename="$(gems_suite_codename "$suite")"
       cat > /etc/apt/preferences.d/gems-suite-pin <<EOF
-Package: ${pin_packages}
-Pin: release n=$(gems_suite_codename "$suite"),n=$(gems_suite_codename "$suite")-security
+Package: gnupg* gpg* dirmngr pinentry* scdaemon
+Pin: release n=${codename},n=${codename}-security
 Pin-Priority: 1001
 EOF
+      if [[ "$name" == ostree ]]; then
+        cat > /etc/apt/preferences.d/gems-ostree-pin <<EOF
+Package: libarchive*
+Pin: release n=${codename}
+Pin-Priority: 1001
+EOF
+      elif [[ "$name" == composefs ]]; then
+        cat > /etc/apt/preferences.d/gems-composefs-pin <<EOF
+Package: libssl* openssl*
+Pin: release n=${codename},n=${codename}-security
+Pin-Priority: 1001
+EOF
+      fi
     fi
     mapfile -t build_deps < <(gems_build_depends "$src/debian/control")
     apt-get install -y -t "$target" --no-install-recommends "${build_deps[@]}"
