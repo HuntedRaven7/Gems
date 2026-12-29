@@ -75,7 +75,7 @@ jobs:
           GEMS_GPG_KEY_ID: ${{ vars.GPG_KEY_ID }}
           GEMS_GPG_PASSPHRASE: ${{ secrets.GPG_KEY_PASSPHRASE }}
           GEMS_PAGES_BASE_URL: ${{ vars.GEMS_PAGES_BASE_URL }}
-        run: bash ci/publish-arch.sh artifacts/arch public/arch public/arch
+        run: bash ci/publish-arch.sh artifacts/arch public public
 
       - name: Push artifacts to user site branch
         env:
