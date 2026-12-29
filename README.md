@@ -30,8 +30,8 @@ Arch-only packages (no Debian packaging; see [`arch/README.md`](arch/README.md))
 | --- | --- | --- |
 | `paru` | <https://github.com/Morganamilo/paru> | AUR helper adapted from the AUR PKGBUILD; `x86_64` and `aarch64` |
 | `fristad-keyring` | <https://github.com/HuntedRaven7/Fristad> | Trusts Gems signing key `652ACCB51DC2BF37158B7E350ECBDB17AEE9F8E7` from `https://edward.tarxz.zip/gems/repo.gpg.asc`; `x86_64` |
-| `fristad-settings` | <https://github.com/HuntedRaven7/Fristad> | System-owned `/etc` and install data pinned to `v0.1.0`; `x86_64` |
-| `fristad` | <https://github.com/HuntedRaven7/Fristad> | Core CLI, shell, themes and defaults pinned to `v0.1.0`; `x86_64` |
+| `fristad-settings` | <https://github.com/HuntedRaven7/Fristad> | System-owned `/etc` and install data pinned to `v0.1.1`; `x86_64` |
+| `fristad` | <https://github.com/HuntedRaven7/Fristad> | Core CLI, shell, themes and defaults pinned to `v0.1.1`; `x86_64` |
 
 ## Repository layout
 

@@ -1,9 +1,9 @@
 # Maintainer: Gems Maintainers <gems@users.noreply.github.com>
-# Pinned to sources.env FRISTAD_VERSION=v0.1.0.
+# Pinned to sources.env FRISTAD_VERSION=v0.1.1.
 # Ships the existing Gems signing key (no new key ceremony or fingerprint).
 
 pkgname=fristad-keyring
-pkgver=0.1.0 # renovate: datasource=github-tags depName=HuntedRaven7/Fristad
+pkgver=0.1.1 # renovate: datasource=github-tags depName=HuntedRaven7/Fristad
 pkgrel=1
 pkgdesc='Pacman keyring for the Gems Fristad package repository'
 arch=('x86_64')
@@ -15,9 +15,9 @@ source=(
   "${pkgname}-${pkgver}.tar.gz::https://github.com/HuntedRaven7/Fristad/archive/refs/tags/v${pkgver}.tar.gz"
   "repo.gpg.asc::https://edward.tarxz.zip/gems/repo.gpg.asc"
 )
-# Verified sha256sums of the Fristad v0.1.0 tag tarball and the published Gems
+# Verified sha256sums of the Fristad v0.1.1 tag tarball and the published Gems
 # public key (fingerprint 652ACCB51DC2BF37158B7E350ECBDB17AEE9F8E7).
-sha256sums=('fea680b51e8dda025c700c2cfd015305a280ce089e38ad088b66844a9a883c68' 'b59dbe8fbb409cc29c4b34fbf76196ff398ec98a6f85507cbd305bac07f22455')
+sha256sums=('91e3619497ee6f0a397e65761cdc1531dd3bf4898e71f337cdc354d57faf7ee6' 'b59dbe8fbb409cc29c4b34fbf76196ff398ec98a6f85507cbd305bac07f22455')
 
 prepare() {
   # Fail early if the published public key is not the expected Gems key.

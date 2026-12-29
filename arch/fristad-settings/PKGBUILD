@@ -1,10 +1,10 @@
 # Maintainer: Gems Maintainers <gems@users.noreply.github.com>
-# Pinned to sources.env FRISTAD_VERSION=v0.1.0.
+# Pinned to sources.env FRISTAD_VERSION=v0.1.1.
 # System-owned Fristad configuration: /etc, systemd/initcpio/PAM/polpolicy
 # fragments, Plymouth theme, and hardware fixup data.
 
 pkgname=fristad-settings
-pkgver=0.1.0 # renovate: datasource=github-tags depName=HuntedRaven7/Fristad
+pkgver=0.1.1 # renovate: datasource=github-tags depName=HuntedRaven7/Fristad
 pkgrel=1
 pkgdesc='System configuration and hardware fixups for Fristad'
 arch=('x86_64')
@@ -12,8 +12,8 @@ url='https://github.com/HuntedRaven7/Fristad'
 license=('MIT')
 depends=('archlinux-keyring' 'fristad-keyring')
 source=("${pkgname}-${pkgver}.tar.gz::https://github.com/HuntedRaven7/Fristad/archive/refs/tags/v${pkgver}.tar.gz")
-# Verified sha256sum of https://github.com/HuntedRaven7/Fristad/archive/refs/tags/v0.1.0.tar.gz
-sha256sums=('fea680b51e8dda025c700c2cfd015305a280ce089e38ad088b66844a9a883c68')
+# Verified sha256sum of https://github.com/HuntedRaven7/Fristad/archive/refs/tags/v0.1.1.tar.gz
+sha256sums=('91e3619497ee6f0a397e65761cdc1531dd3bf4898e71f337cdc354d57faf7ee6')
 
 package() {
   cd "Fristad-${pkgver}"
