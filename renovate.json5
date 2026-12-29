@@ -14,7 +14,11 @@
       matchStrings: [
         "[A-Z0-9_]+_VERSION=(?<currentValue>[^\\s#]+)\\s+# renovate: datasource=(?<datasource>[^\\s]+) depName=(?<depName>[^\\s]+)(?:\\s+registryUrl=(?<registryUrl>[^\\s]+))?",
       ],
-      extractVersionTemplate: "^v?(?<version>.*)$",
+      // No extractVersionTemplate here: it strips the leading "v" from
+      // currentValue and makes Renovate rewrite e.g. BOOTC_VERSION=v1.17.6
+      // as "1.17.7", breaking scripts and the v-prefixed git tags. With
+      // semver versioning Renovate preserves the "v" prefix on update.
+      versioningTemplate: "semver",
     },
     {
       customType: "regex",
