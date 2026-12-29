@@ -15,7 +15,7 @@ packages_dir="$1"
 public_dir="$2"
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 repo_name=gems
-page_url="${GEMS_PAGES_BASE_URL:-https://quinn.tarxz.zip/gems}"
+page_url="${GEMS_PAGES_BASE_URL:-https://edward.tarxz.zip/gems}"
 page_url="${page_url%/}"
 
 shopt -s nullglob

@@ -28,7 +28,7 @@ Version pins come from [`sources.env`](../sources.env); `pkgver` is the pin with
 
 Original AUR, `hecknt/arch-bootc-pkgs`, and `Lumaeris/homebrew-arch` maintainer credits are preserved in each PKGBUILD header. No `SKIP` checksums are used: every `sha256sums` value was computed from the exact pinned upstream source. CI verifies the sources on a clean `makepkg` run.
 
-`.SRCINFO` files for `bootc` and `uupd` are copied verbatim from `hecknt/arch-bootc-pkgs` at the same `pkgver`/`pkgrel` and metadata. CI runs `makepkg --printsrcinfo` for every PKGBUILD and publishes the generated files under `https://quinn.tarxz.zip/gems/arch/srcinfo/` for AUR submission; local `makepkg` is not needed to update them.
+`.SRCINFO` files for `bootc` and `uupd` are copied verbatim from `hecknt/arch-bootc-pkgs` at the same `pkgver`/`pkgrel` and metadata. CI runs `makepkg --printsrcinfo` for every PKGBUILD and publishes the generated files under `https://edward.tarxz.zip/gems/arch/srcinfo/` for AUR submission; local `makepkg` is not needed to update them.
 
 ## Architecture availability
 
@@ -39,7 +39,7 @@ Original AUR, `hecknt/arch-bootc-pkgs`, and `Lumaeris/homebrew-arch` maintainer 
 | `lima` | `x86_64` | Upstream AUR PKGBUILD declares `x86_64` only. |
 | `homebrew`, `brew-proxy` | `x86_64` | Upstream `Lumaeris/homebrew-arch` PKGBUILDs declare `x86_64` only; the pinned Universal Blue Homebrew tree is x86_64-focused. |
 
-Both architectures are built natively in CI (`ubuntu-latest` with `archlinux:latest` for `x86_64`, `ubuntu-24.04-arm` with `ghcr.io/pkgforge-dev/archlinux:aarch64` for `aarch64`) and published as two signed databases, since a single pacman DB can only list one entry per package name: `Server = https://quinn.tarxz.zip/gems/arch` for `x86_64` and `Server = https://quinn.tarxz.zip/gems/arch/aarch64` for `aarch64` (both include `any` packages).
+Both architectures are built natively in CI (`ubuntu-latest` with `archlinux:latest` for `x86_64`, `ubuntu-24.04-arm` with `ghcr.io/pkgforge-dev/archlinux:aarch64` for `aarch64`) and published as two signed databases, since a single pacman DB can only list one entry per package name: `Server = https://edward.tarxz.zip/gems/arch` for `x86_64` and `Server = https://edward.tarxz.zip/gems/arch/aarch64` for `aarch64` (both include `any` packages).
 
 ## Left to other repos (intentionally not duplicated)
 
@@ -55,18 +55,18 @@ Both architectures are built natively in CI (`ubuntu-latest` with `archlinux:lat
 - **`bootc` git source checksum**: `bootc` uses Hec's `git+$url.git#tag=v$pkgver` source, whose `sha256sums` is the checksum of makepkg's `git archive` of the pinned tag (`41778f6e...`, independently verified against `git archive --format=tar` at tag `v1.17.6`), not a downloadable release tarball hash.
 - **`homebrew` ublue system files**: `UBLUE_BREW_REF` is a git-ref pin in `sources.env`; when Renovate bumps it, recompute the `ublue-brew.tar.gz` sha256sum in `arch/homebrew/PKGBUILD` (and keep `HOMEBREW_VERSION`/`pkgver` in sync when Homebrew bumps).
 - **Arch repository signing**: `gems.db.tar.gz` is signed with Gems' GPG key (`gems.db.sig`), so pacman can use `SigLevel = Required DatabaseOptional`. Individual packages are unsigned.
-- **Local builds**: packages, `.SRCINFO` metadata, and the signed pacman database are produced in CI (`arch` matrix + `publish` job) and served at `https://quinn.tarxz.zip/gems/arch`; local `makepkg` is not part of this repository's workflow.
+- **Local builds**: packages, `.SRCINFO` metadata, and the signed pacman database are produced in CI (`arch` matrix + `publish` job) and served at `https://edward.tarxz.zip/gems/arch`; local `makepkg` is not part of this repository's workflow.
 
 ## Using the Arch repository
 
 ```sh
-curl -fsSL https://quinn.tarxz.zip/gems/repo.gpg.asc -o /tmp/gems-key.asc
+curl -fsSL https://edward.tarxz.zip/gems/repo.gpg.asc -o /tmp/gems-key.asc
 sudo pacman-key --add /tmp/gems-key.asc
 sudo pacman-key --lsign-key 652ACCB51DC2BF37158B7E350ECBDB17AEE9F8E7
 # Add to /etc/pacman.conf:
 # [gems]
 # SigLevel = Required DatabaseOptional
-# Server = https://quinn.tarxz.zip/gems/arch
+# Server = https://edward.tarxz.zip/gems/arch
 sudo pacman -Sy
 ```
 
