@@ -24,7 +24,7 @@ chown -R builder:builder "$work"
 (
   cd "$work"
   runuser -u builder -- env HOME=/home/builder GOPATH=/home/builder/go \
-    PKGDEST="$work" \
+    PKGDEST="$work" PKGEXT='.pkg.tar.zst' \
     makepkg --syncdeps --noconfirm --noprogressbar --clean --skippgpcheck --nocheck
 )
 
