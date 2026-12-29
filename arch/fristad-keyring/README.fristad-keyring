@@ -1,0 +1,34 @@
+fristad-keyring
+===============
+
+Provenance
+----------
+
+This package installs and locally trusts the existing Gems Arch repository
+signing key, fingerprint:
+
+  652ACCB51DC2BF37158B7E350ECBDB17AEE9F8E7
+
+The public armored key is published at https://edward.tarxz.zip/gems/repo.gpg.asc.
+The private key lives in Gems CI secrets (GEMS_GPG_KEY, GEMS_GPG_PASSPHRASE)
+and in an offline copy held by the repository owner; it is never shipped in
+Fristad or on the public user site.
+
+Bootstrap on a new machine:
+
+  curl -fsSL https://edward.tarxz.zip/gems/repo.gpg.asc -o /tmp/gems-key.asc
+  sudo pacman-key --add /tmp/gems-key.asc
+  sudo pacman-key --lsign-key 652ACCB51DC2BF37158B7E350ECBDB17AEE9F8E7
+
+The repository database (gems.db.tar.gz) is signed (gems.db.sig); individual
+packages are unsigned, so pacman.conf uses:
+
+  SigLevel = Required DatabaseOptional
+
+Rotation
+--------
+
+On key rotation, ship the new public key in this keyring while keeping the old
+key trusted for one release cycle, sign the databases with both keys during
+the overlap, then remove the old key in a subsequent keyring release and
+document the cutoff here. Do not reuse upstream Fristad's keyring or WKD.

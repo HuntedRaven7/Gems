@@ -5,6 +5,12 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      promote_arch:
+        description: 'Promote Arch packages testing -> stable (comma-separated names, or "all"); leave empty for a normal publish'
+        required: false
+        default: ''
+        type: string
 
 permissions:
   contents: read
@@ -30,11 +36,32 @@ jobs:
       packages: ${{ steps.matrix.outputs.packages }}
       suites: ${{ steps.matrix.outputs.suites }}
       backport_suites: ${{ steps.matrix.outputs.backport_suites }}
+      arch_packages: ${{ steps.matrix.outputs.arch_packages }}
+      arch_pending: ${{ steps.matrix.outputs.arch_pending }}
     steps:
       - uses: actions/checkout@v7
       - name: Build matrices
         id: matrix
         run: |
+          arch_pending="$(bash -c 'source ci/config.sh; printf "%s\n" "${GEMS_ARCH_PENDING_CHECKSUMS[@]}"' \
+            | jq -R -s 'split("\n") | map(select(length > 0))')"
+          # fristad depends on fristad-keyring and fristad-settings built in the
+          # arch matrix, so it has a dedicated job that runs after them.
+          arch_packages="$(bash -c '
+            source ci/config.sh
+            for pkg in "${GEMS_ARCH_PACKAGES[@]}"; do
+              skip=0
+              for pending in "${GEMS_ARCH_PENDING_CHECKSUMS[@]}"; do
+                if [[ "$pkg" == "$pending" ]]; then skip=1; fi
+              done
+              if ((skip)) || [[ "$pkg" == "fristad" ]]; then continue; fi
+              arches="${GEMS_ARCH_PKG_ARCHES[$pkg]:-x86_64 aarch64}"
+              for arch in $arches; do
+                if [[ "$arch" == "any" ]]; then arch=x86_64; fi
+                printf "%s %s\n" "$arch" "$pkg"
+              done
+            done
+          ' | jq -R -s 'split("\n")[:-1] | map(split(" ") | {arch: .[0], pkg: .[1]})')"
           packages="$(bash -c 'source ci/config.sh; printf "%s\n" "${GEMS_PACKAGES[@]}"' \
             | jq -R -s 'split("\n")[:-1]')"
           suites="$(bash -c 'source ci/config.sh; printf "%s\n" "${GEMS_SUITES[@]}"' \
@@ -43,6 +70,8 @@ jobs:
           echo "suites=$(jq -c '.' <<<"$suites")" >> "$GITHUB_OUTPUT"
           echo "backport_suites=$backport_suites" >> "$GITHUB_OUTPUT"
           echo "packages=$(jq -c --argjson suites "$suites" '[.[] as $p | $suites[] | {package: $p, suite: .}]' <<<"$packages")" >> "$GITHUB_OUTPUT"
+          echo "arch_pending=$(jq -c '.' <<<"$arch_pending")" >> "$GITHUB_OUTPUT"
+          echo "arch_packages=$arch_packages" >> "$GITHUB_OUTPUT"
 
   backport:
     needs: matrix
@@ -109,27 +138,15 @@ jobs:
           if-no-files-found: ignore
 
   arch:
-    if: github.event_name != 'pull_request'
-    needs: validate
+    if: github.event_name != 'pull_request' && (github.event_name != 'workflow_dispatch' || inputs.promote_arch == '')
+    needs: [validate, matrix]
     runs-on: ${{ matrix.arch == 'aarch64' && 'ubuntu-24.04-arm' || 'ubuntu-latest' }}
     container: ${{ matrix.arch == 'aarch64' && 'ghcr.io/pkgforge-dev/archlinux:aarch64' || 'archlinux:latest' }}
     timeout-minutes: 180
     strategy:
       fail-fast: false
       matrix:
-        arch: [x86_64, aarch64]
-        pkg: [bootc, brew-proxy, bootupd, geode, homebrew, lima, uupd, voxtype]
-        exclude:
-          # Architecture-independent package only needs to be built once.
-          - arch: aarch64
-            pkg: geode
-          # Upstream PKGBUILDs declare x86_64 only.
-          - arch: aarch64
-            pkg: lima
-          - arch: aarch64
-            pkg: homebrew
-          - arch: aarch64
-            pkg: brew-proxy
+        include: ${{ fromJSON(needs.matrix.outputs.arch_packages) }}
     steps:
       - uses: actions/checkout@v7
       - name: Install base build tools
@@ -180,7 +197,75 @@ jobs:
           path: arch-out/*
           if-no-files-found: error
 
+  # fristad depends on fristad-keyring and fristad-settings built in `arch`,
+  # so it runs as a separate x86_64-only job after those artifacts exist.
+  arch-fristad:
+    if: github.event_name != 'pull_request' && (github.event_name != 'workflow_dispatch' || inputs.promote_arch == '') && !contains(fromJSON(needs.matrix.outputs.arch_pending), 'fristad')
+    needs: [validate, matrix, arch]
+    runs-on: ubuntu-latest
+    container: archlinux:latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install base build tools
+        run: |
+          pacman -Syu --needed --noconfirm base-devel ca-certificates git sudo zstd
+          useradd -m -G wheel -s /bin/bash builder
+          printf '%s\n' '%wheel ALL=(ALL:ALL) NOPASSWD: ALL' > /etc/sudoers.d/wheel
+          chmod 440 /etc/sudoers.d/wheel
+      - name: Download Fristad keyring and settings artifacts
+        uses: actions/download-artifact@v8
+        with:
+          name: arch-fristad-keyring-x86_64
+          path: arch-out
+      - uses: actions/download-artifact@v8
+        with:
+          name: arch-fristad-settings-x86_64
+          path: arch-out
+      - name: Restore built Arch package
+        id: restore
+        uses: actions/cache/restore@v6
+        with:
+          path: arch-out
+          key: arch-pkg-x86_64-fristad-${{ hashFiles('arch/fristad/PKGBUILD', 'sources.env') }}
+      - name: Restore Arch tool caches
+        if: steps.restore.outputs.cache-hit != 'true'
+        uses: actions/cache/restore@v6
+        with:
+          path: |
+            /var/cache/pacman/pkg
+            /home/builder/.cargo/registry
+            /home/builder/.cargo/git
+            /home/builder/go/pkg/mod
+          key: arch-tools-x86_64-fristad-${{ hashFiles('arch/fristad/PKGBUILD', 'sources.env') }}
+          restore-keys: arch-tools-x86_64-fristad-
+      - name: Build Arch package
+        if: steps.restore.outputs.cache-hit != 'true'
+        run: bash ci/build-arch.sh fristad arch-out fristad-keyring fristad-settings
+      - name: Save built Arch package
+        if: steps.restore.outputs.cache-hit != 'true' && (github.ref == 'refs/heads/main' || vars.GEMS_CACHE_WRITE_ON_PR == 'true')
+        uses: actions/cache/save@v6
+        with:
+          path: arch-out
+          key: arch-pkg-x86_64-fristad-${{ hashFiles('arch/fristad/PKGBUILD', 'sources.env') }}
+      - name: Save Arch tool caches
+        if: steps.restore.outputs.cache-hit != 'true' && github.ref == 'refs/heads/main'
+        uses: actions/cache/save@v6
+        with:
+          path: |
+            /var/cache/pacman/pkg
+            /home/builder/.cargo/registry
+            /home/builder/.cargo/git
+            /home/builder/go/pkg/mod
+          key: arch-tools-x86_64-fristad-${{ hashFiles('arch/fristad/PKGBUILD', 'sources.env') }}
+      - uses: actions/upload-artifact@v7
+        with:
+          name: arch-fristad-x86_64
+          path: arch-out/fristad-*.pkg.tar.zst
+          if-no-files-found: error
+
   package:
+    if: github.event_name != 'workflow_dispatch' || inputs.promote_arch == ''
     needs: [validate, matrix, backport]
     runs-on: ubuntu-latest
     timeout-minutes: 90
@@ -239,8 +324,8 @@ jobs:
           if-no-files-found: error
 
   publish:
-    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
-    needs: [package, arch]
+    if: (needs.arch-fristad.result == 'success' || needs.arch-fristad.result == 'skipped') && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.promote_arch == '')) && github.ref == 'refs/heads/main'
+    needs: [package, arch, arch-fristad]
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -255,7 +340,7 @@ jobs:
       - name: Install APT repository tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y apt-utils
+          sudo apt-get install -y apt-utils zstd
       - name: Download stable artifacts
         uses: actions/download-artifact@v8
         with:
@@ -299,7 +384,29 @@ jobs:
           GEMS_GPG_PASSPHRASE: ${{ secrets.GPG_KEY_PASSPHRASE }}
           GEMS_PAGES_BASE_URL: ${{ vars.GEMS_PAGES_BASE_URL }}
         run: bash ci/publish.sh artifacts public
-      - name: Generate Arch pacman repository
+      - name: Fetch previously published Arch channels
+        env:
+          USER_SITE_TOKEN: ${{ secrets.USER_SITE_TOKEN }}
+          USER_SITE_REPO: ${{ vars.USER_SITE_REPO }}
+          USER_SITE_BRANCH: ${{ vars.USER_SITE_BRANCH }}
+          USER_SITE_URL: ${{ vars.USER_SITE_URL }}
+        run: |
+          if [[ -z "${USER_SITE_TOKEN:-}" ]]; then
+            echo "USER_SITE_TOKEN is required to read previous published artifacts" >&2
+            exit 1
+          fi
+          repo="${USER_SITE_REPO:-HuntedRaven7/huntedraven7.github.io}"
+          branch="${USER_SITE_BRANCH:-gems-artifacts}"
+          remote="${USER_SITE_URL:-https://x-access-token:${USER_SITE_TOKEN}@github.com/${repo}.git}"
+          tmp="$(mktemp -d)"
+          if git clone --quiet --depth 1 --branch "$branch" "$remote" "$tmp/site"; then
+            mkdir -p previous
+            cp -a "$tmp/site/arch" previous/
+          else
+            echo "No previously published Arch channels found; starting fresh"
+          fi
+          rm -rf "$tmp"
+      - name: Generate Arch pacman repositories
         env:
           GEMS_GPG_KEY: ${{ secrets.GPG_KEY_DATA }}
           GEMS_GPG_KEY_ID: ${{ vars.GPG_KEY_ID }}
@@ -309,7 +416,7 @@ jobs:
           # Debug split packages are large and would exceed GitHub's 100 MB
           # file limit on the user-site artifacts branch.
           find artifacts/arch -maxdepth 1 -name '*-debug-*.pkg.tar.zst' -delete
-          bash ci/publish-arch.sh artifacts/arch public/arch
+          bash ci/publish-arch.sh artifacts/arch public/arch previous
       - name: Push artifacts to user site branch
         env:
           USER_SITE_TOKEN: ${{ secrets.USER_SITE_TOKEN }}
@@ -321,6 +428,67 @@ jobs:
             exit 1
           fi
           bash ci/publish-user-site.sh public
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: public
+      - name: Deploy to GitHub Pages
+        id: deploy
+        uses: actions/deploy-pages@v5
+
+  # Manual promotion: copies the exact tested artifacts from testing to stable
+  # (no rebuild), then regenerates and signs the stable databases.
+  # Trigger with workflow_dispatch and promote_arch=all or comma-separated names.
+  promote:
+    if: github.event_name == 'workflow_dispatch' && inputs.promote_arch != '' && github.ref == 'refs/heads/main'
+    needs: validate
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install repository tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y apt-utils zstd
+      - name: Fetch published artifacts
+        env:
+          USER_SITE_TOKEN: ${{ secrets.USER_SITE_TOKEN }}
+          USER_SITE_REPO: ${{ vars.USER_SITE_REPO }}
+          USER_SITE_BRANCH: ${{ vars.USER_SITE_BRANCH }}
+          USER_SITE_URL: ${{ vars.USER_SITE_URL }}
+        run: |
+          if [[ -z "${USER_SITE_TOKEN:-}" ]]; then
+            echo "USER_SITE_TOKEN is required to publish to the user site" >&2
+            exit 1
+          fi
+          repo="${USER_SITE_REPO:-HuntedRaven7/huntedraven7.github.io}"
+          branch="${USER_SITE_BRANCH:-gems-artifacts}"
+          remote="${USER_SITE_URL:-https://x-access-token:${USER_SITE_TOKEN}@github.com/${repo}.git}"
+          tmp="$(mktemp -d)"
+          git clone --quiet --depth 1 --branch "$branch" "$remote" "$tmp/site"
+          mkdir -p public
+          cp -a "$tmp/site"/. public/
+          rm -rf public/.git "$tmp"
+      - name: Promote testing artifacts into stable
+        env:
+          GEMS_GPG_KEY: ${{ secrets.GPG_KEY_DATA }}
+          GEMS_GPG_KEY_ID: ${{ vars.GPG_KEY_ID }}
+          GEMS_GPG_PASSPHRASE: ${{ secrets.GPG_KEY_PASSPHRASE }}
+          GEMS_PAGES_BASE_URL: ${{ vars.GEMS_PAGES_BASE_URL }}
+          PROMOTE_ARCH: ${{ inputs.promote_arch }}
+        run: bash ci/publish-arch.sh promote public "$PROMOTE_ARCH"
+      - name: Push artifacts to user site branch
+        env:
+          USER_SITE_TOKEN: ${{ secrets.USER_SITE_TOKEN }}
+          USER_SITE_REPO: ${{ vars.USER_SITE_REPO }}
+          USER_SITE_BRANCH: ${{ vars.USER_SITE_BRANCH }}
+        run: bash ci/publish-user-site.sh public
       - uses: actions/upload-pages-artifact@v5
         with:
           path: public

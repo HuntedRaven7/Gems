@@ -1,0 +1,44 @@
+# Maintainer: Gems Maintainers <gems@users.noreply.github.com>
+# Pinned to sources.env FRISTAD_VERSION=v0.1.0.
+# Ships the existing Gems signing key (no new key ceremony or fingerprint).
+
+pkgname=fristad-keyring
+pkgver=0.1.0 # renovate: datasource=github-tags depName=HuntedRaven7/Fristad
+pkgrel=1
+pkgdesc='Pacman keyring for the Gems Fristad package repository'
+arch=('x86_64')
+url='https://github.com/HuntedRaven7/Fristad'
+license=('MIT')
+depends=('pacman')
+makedepends=('gnupg')
+source=(
+  "${pkgname}-${pkgver}.tar.gz::https://github.com/HuntedRaven7/Fristad/archive/refs/tags/v${pkgver}.tar.gz"
+  "repo.gpg.asc::https://edward.tarxz.zip/gems/repo.gpg.asc"
+)
+# Verified sha256sums of the Fristad v0.1.0 tag tarball and the published Gems
+# public key (fingerprint 652ACCB51DC2BF37158B7E350ECBDB17AEE9F8E7).
+sha256sums=('fea680b51e8dda025c700c2cfd015305a280ce089e38ad088b66844a9a883c68' 'b59dbe8fbb409cc29c4b34fbf76196ff398ec98a6f85507cbd305bac07f22455')
+
+prepare() {
+  # Fail early if the published public key is not the expected Gems key.
+  local fpr
+  fpr="$(gpg --show-keys --with-colons repo.gpg.asc | awk -F: '$1 == "fpr" { print $10; exit }')"
+  [[ "$fpr" == '652ACCB51DC2BF37158B7E350ECBDB17AEE9F8E7' ]] || {
+    echo "fristad-keyring: unexpected public key fingerprint: ${fpr}" >&2
+    return 1
+  }
+}
+
+build() {
+  gpg --batch --yes --dearmor -o fristad.gpg repo.gpg.asc
+}
+
+package() {
+  install -Dm644 fristad.gpg "${pkgdir}/usr/share/pacman/keyrings/fristad.gpg"
+  printf '%s:4:\n' '652ACCB51DC2BF37158B7E350ECBDB17AEE9F8E7' \
+    > "${pkgdir}/usr/share/pacman/keyrings/fristad-trusted"
+  install -Dm644 "Fristad-${pkgver}/LICENSE" \
+    "${pkgdir}/usr/share/licenses/${pkgname}/LICENSE"
+  install -Dm644 "${startdir}/README.fristad-keyring" \
+    "${pkgdir}/usr/share/doc/${pkgname}/README"
+}

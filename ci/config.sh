@@ -6,7 +6,19 @@ GEMS_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 GEMS_SUITES=(stable testing sid resolute stonking)
 GEMS_ARCH=amd64
 GEMS_CACHE_SCHEMA=1
+# Debian/Ubuntu packages (each has packages/<name>/debian/).
 GEMS_PACKAGES=(bootc voxtype quickshell umbriel ly uupd bootupd geode mise lima homebrew brew-proxy)
+# Arch-only packages (each has arch/<name>/PKGBUILD, no Debian packaging).
+GEMS_ARCH_PACKAGES=(bootc brew-proxy bootupd geode homebrew lima uupd voxtype paru fristad-settings fristad-keyring fristad)
+# Packages with unresolved checksum TODOs are kept out of the CI build matrix;
+# empty now that the Fristad v0.1.0 tag tarball checksum is verified.
+GEMS_ARCH_PENDING_CHECKSUMS=()
+# Established Gems toolset ships straight to the stable Arch channel (and the
+# legacy /gems/arch alias). New entries such as paru and the Fristad core
+# packages land in testing first and reach stable only by promotion.
+GEMS_ARCH_STABLE_PACKAGES=(bootc brew-proxy bootupd geode homebrew lima uupd voxtype)
+GEMS_ARCH_CHANNELS=(stable testing)
+GEMS_ARCH_DEFAULT_CHANNEL=stable
 
 declare -A GEMS_REPOS=(
   [bootc]=bootc-dev/bootc
@@ -21,6 +33,29 @@ declare -A GEMS_REPOS=(
   [lima]=lima-vm/lima
   [homebrew]=Homebrew/brew
   [brew-proxy]=HastD/brew-proxy
+  [paru]=Morganamilo/paru
+  [fristad]=HuntedRaven7/Fristad
+  [fristad-settings]=HuntedRaven7/Fristad
+  [fristad-keyring]=HuntedRaven7/Fristad
+)
+
+# Core Fristad packages share the single FRISTAD_VERSION pin.
+declare -A GEMS_VERSION_VARS=(
+  [fristad-settings]=FRISTAD_VERSION
+  [fristad-keyring]=FRISTAD_VERSION
+)
+
+# Architectures built in CI for Arch packages. Unlisted packages build for
+# both x86_64 and aarch64. Fristad v1 is x86_64-only; existing aarch64 Gems
+# packages are unaffected.
+declare -A GEMS_ARCH_PKG_ARCHES=(
+  [geode]=any
+  [lima]=x86_64
+  [homebrew]=x86_64
+  [brew-proxy]=x86_64
+  [fristad]=x86_64
+  [fristad-settings]=x86_64
+  [fristad-keyring]=x86_64
 )
 
 declare -A GEMS_DISTROS=(
