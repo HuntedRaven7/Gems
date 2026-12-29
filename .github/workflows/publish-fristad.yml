@@ -82,4 +82,6 @@ jobs:
           USER_SITE_TOKEN: ${{ secrets.USER_SITE_TOKEN }}
           USER_SITE_REPO: ${{ vars.USER_SITE_REPO }}
           USER_SITE_BRANCH: ${{ vars.USER_SITE_BRANCH }}
-        run: bash ci/publish-user-site.sh public
+        run: |
+          rm -rf public/.git
+          bash ci/publish-user-site.sh public
