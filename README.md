@@ -2,8 +2,9 @@
 
 Signed APT (Debian/Ubuntu) and pacman (Arch Linux) repositories of prebuilt packages that are useful around bootc and a Wayland desktop.
 
-- Suites: `stable`, `testing`, `sid` (Debian aliases), `resolute` (Ubuntu 26.04 LTS), `stonking` (Ubuntu 26.10)
-- Architecture: `amd64`
+- APT suites: `stable`, `testing`, `sid` (Debian aliases), `resolute` (Ubuntu 26.04 LTS), `stonking` (Ubuntu 26.10)
+- Arch channels: `stable`, `testing` (`https://edward.tarxz.zip/gems/arch/<channel>`; `/gems/arch` remains an alias to `stable`)
+- Architecture: `amd64` (APT), `x86_64` and `aarch64` (Arch)
 - Upstream releases are pinned in [`sources.env`](sources.env) and updated by Renovate.
 
 ## Packages
@@ -22,6 +23,15 @@ Signed APT (Debian/Ubuntu) and pacman (Arch Linux) repositories of prebuilt pack
 | `lima` | <https://github.com/lima-vm/lima> | Linux virtual machines with containerd and nerdctl |
 | `homebrew` | <https://github.com/Homebrew/brew> | Adapted from `Lumaeris/homebrew-arch`; pinned Universal Blue system files |
 | `brew-proxy` | <https://codeberg.org/HastD/brew-proxy> | Adapted from `Lumaeris/homebrew-arch` |
+
+Arch-only packages (no Debian packaging; see [`arch/README.md`](arch/README.md)):
+
+| Package | Upstream | Notes |
+| --- | --- | --- |
+| `paru` | <https://github.com/Morganamilo/paru> | AUR helper adapted from the AUR PKGBUILD; `x86_64` and `aarch64` |
+| `fristad-keyring` | <https://github.com/HuntedRaven7/Fristad> | Trusts Gems signing key `652ACCB51DC2BF37158B7E350ECBDB17AEE9F8E7` from `https://edward.tarxz.zip/gems/repo.gpg.asc`; `x86_64` |
+| `fristad-settings` | <https://github.com/HuntedRaven7/Fristad> | System-owned `/etc` and install data pinned to `v0.1.0`; `x86_64` |
+| `fristad` | <https://github.com/HuntedRaven7/Fristad> | Core CLI, shell, themes and defaults pinned to `v0.1.0`; `x86_64` |
 
 ## Repository layout
 
@@ -44,8 +54,8 @@ renovate.json5           Renovate configuration
 1. `ci/validate.sh` checks pins, metadata, scripts, and the backport manifest.
 2. Backports are rebuilt in `debian:<suite>` containers, oldest dependency first as listed in `backports/manifest.json`.
 3. Every package is built for every suite in a fresh container by installing its declared Build-Depends and running `dpkg-buildpackage -us -uc -b`. Upstream test suites run through `dh_auto_test`; lintian errors fail the build, warnings are reported.
-4. The `arch` matrix builds the pinned PKGBUILDs natively for `x86_64` and `aarch64` in Arch Linux containers as an unprivileged user, caching built packages and toolchains.
-5. On `main`, all artifacts are assembled into a signed APT repository and a signed Arch pacman database, then deployed to the user site at `https://edward.tarxz.zip/gems`.
+4. The `arch` matrix builds the pinned PKGBUILDs natively for `x86_64` and `aarch64` in Arch Linux containers as an unprivileged user, caching built packages and toolchains. `fristad` builds in a follow-up `arch-fristad` job once `fristad-keyring` and `fristad-settings` are ready.
+5. On `main`, all artifacts are assembled into the signed APT suites and two signed Arch pacman channels (`stable`, `testing`), then deployed to the user site at `https://edward.tarxz.zip/gems`. New Arch packages land in `testing` first; promotion to `stable` copies the exact tested artifacts without rebuilding.
 
 Ubuntu packages are built in `ubuntu:26.04` / `ubuntu:26.10` containers and published as `resolute` / `stonking`. Use the codename in the APT source line, e.g. `deb ... https://edward.tarxz.zip/gems resolute main`.
 
@@ -86,12 +96,16 @@ sudo pacman-key --lsign-key 652ACCB51DC2BF37158B7E350ECBDB17AEE9F8E7
 # Add to /etc/pacman.conf:
 # [gems]
 # SigLevel = Required DatabaseOptional
-# Server = https://edward.tarxz.zip/gems/arch
+# Server = https://edward.tarxz.zip/gems/arch/stable
 sudo pacman -Sy
 sudo pacman -S geode
 ```
 
-The pacman database (`gems.db.tar.gz`) is signed with the same GPG key; individual packages are unsigned (`Required DatabaseOptional`). CI-generated `.SRCINFO` files for every PKGBUILD are published under `https://edward.tarxz.zip/gems/arch/srcinfo/`.
+The public key is `https://edward.tarxz.zip/gems/repo.gpg.asc` with fingerprint `652ACCB51DC2BF37158B7E350ECBDB17AEE9F8E7`, also shipped by `fristad-keyring`. Use `https://edward.tarxz.zip/gems/arch/testing` instead of `stable` to opt into new packages before promotion; `https://edward.tarxz.zip/gems/arch` remains an alias to `stable` for backwards compatibility. For `aarch64`, use `/arch/stable/aarch64` or `/arch/testing/aarch64`.
+
+Each channel's pacman database (`gems.db.tar.gz`) is signed with the same GPG key (`gems.db.sig`); individual packages are unsigned (`Required DatabaseOptional`). CI-generated `.SRCINFO` files for every PKGBUILD are published under `https://edward.tarxz.zip/gems/arch/srcinfo/`.
+
+To promote tested packages from `testing` to `stable`, dispatch `.github/workflows/ci.yml` on `main` with `promote_arch=all` (or a comma-separated list such as `fristad,fristad-settings,fristad-keyring,paru`). `ci/publish-arch.sh promote` copies the exact `.pkg.tar.zst` artifacts and detached signatures, regenerates and signs the `stable` database, and refreshes the `/gems/arch` alias without rebuilding.
 
 ## Local builds
 
