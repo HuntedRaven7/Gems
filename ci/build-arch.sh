@@ -35,7 +35,7 @@ if ((${#local_deps[@]})); then
   for dep in "${local_deps[@]}"; do
     dep_pkgs=("$out"/"${dep}"-*.pkg.tar.zst)
     ((${#dep_pkgs[@]})) || { echo "build-arch: missing local dependency ${dep} in ${out}" >&2; exit 1; }
-    pacman -U --noconfirm --needed "${dep_pkgs[@]}"
+    pacman -U --noconfirm --needed --overwrite "*" "${dep_pkgs[@]}"
   done
 fi
 
