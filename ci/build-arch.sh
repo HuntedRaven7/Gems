@@ -86,7 +86,12 @@ if [[ ! -d "${chroot}/root" ]]; then
 fi
 chown -R 1000:1000 "${tool_cache}/cargo" "${tool_cache}/go"
 
-chroot_args=(-c -r "$chroot"
+# makechrootpkg runs as root here (no sudo), so it needs a named unprivileged
+# user to own the build files; it maps that user to the chroot's build user.
+id builder >/dev/null 2>&1 || useradd -m -s /bin/bash builder
+chown -R builder: "${work}"
+
+chroot_args=(-c -r "$chroot" -U builder
   -d "${tool_cache}/cargo:${build_home}/.cargo"
   -d "${tool_cache}/go:${build_home}/go")
 shopt -s nullglob
