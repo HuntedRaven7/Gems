@@ -61,15 +61,30 @@ if ! grep -Eqx '[0-9a-f]{32}' /etc/machine-id 2>/dev/null; then
     || { umount /etc/machine-id 2>/dev/null; tr -d '-' < /proc/sys/kernel/random/uuid > /etc/machine-id; }
 fi
 
-# arch-nspawn makes systemd-nspawn allocate a transient scope in a --slice,
-# which needs a systemd manager on the system bus. A container has none, so
-# wrap systemd-nspawn to drop --slice and keep the current unit instead.
+# Wrap systemd-nspawn for use inside a container:
+# - arch-nspawn passes --slice, which needs a systemd manager on the system
+#   bus. A container has none, so drop it and keep the current unit.
+# - arch-nspawn rewrites the chroot mirrorlist assuming Arch's
+#   <mirror>/$repo/os/$arch layout. Arch Linux ARM mirrors use
+#   <mirror>/$arch/$repo, so every repo ends up pointing at extra and most
+#   downloads 404. Copy the host's mirrorlists back in after that rewrite.
+#   The chroot uses the host pacman.conf, so these are the mirrors it expects.
 if [[ ! -x /usr/local/bin/systemd-nspawn ]]; then
   cat > /usr/local/bin/systemd-nspawn <<'SHIM'
 #!/bin/bash
 args=()
 for arg in "$@"; do
-  [[ $arg == --slice=* ]] || args+=("$arg")
+  case $arg in
+    --slice=*) ;;
+    --directory=*)
+      dir="${arg#--directory=}"
+      for list in /etc/pacman.d/*mirrorlist*; do
+        [[ -f $list ]] && cp "$list" "${dir}${list}"
+      done
+      args+=("$arg")
+      ;;
+    *) args+=("$arg") ;;
+  esac
 done
 exec /usr/bin/systemd-nspawn --keep-unit "${args[@]}"
 SHIM
