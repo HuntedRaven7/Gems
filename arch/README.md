@@ -36,10 +36,7 @@ Fristad base/gaming AUR set (Gems#37 P1), adapted from the AUR recipes at the pi
 
 | Package | Pin (`sources.env`) | Origin of recipe | Notes |
 | --- | --- | --- | --- |
-| `cliamp` | `v3.1.0` | AUR `cliamp` adapted; upstream bjarneo/cliamp | Go; x86_64/aarch64 |
 | `disktree-bin` | `v0.11.0` | AUR `disktree-bin` adapted; upstream tobi/disktree | prebuilt release binary; x86_64/aarch64 |
-| `owe` | `v0.2.10` | AUR `owe` adapted; upstream omacom/owe | meson+cmake QML plugin; x86_64/aarch64. Note: #25 dropped oma apps, #37 P1 explicitly re-includes owe |
-| `pi-coding-agent` | `v1.12.0` | AUR `pi-coding-agent` adapted; upstream earendil-works/pi | npm workspace build; x86_64/aarch64 |
 | `playwright-cli` | `0.1.27` | AUR `playwright-cli` adapted; upstream @playwright/cli (npm) | npm tarball; any |
 | `qtengine` | `0.2.4` | AUR `qtengine` adapted; upstream kossLAN/qtengine | cmake Qt5+Qt6 platform theme; x86_64/aarch64. Note: #25 said no patched qtengine; this is the unpatched upstream recipe per #37 P1 |
 | `tzupdate` | `3.1.0` | AUR `tzupdate` adapted; upstream cdown/tzupdate | Rust; x86_64 (AUR arch list) |
@@ -130,6 +127,8 @@ Upstream release tarballs of these projects carry no detached signatures that ma
 - `ufw-docker`: dropped; Fristad uses nftables instead of ufw/docker iptables fixups.
 - `herdr`: Homebrew preinstall, not a Gems package.
 - `fristad-screensaver`: wanted (Omarchy-style screensaver) but Fristad-side, not a Gems recipe.
+- `cliamp`, `pi-coding-agent`: Homebrew preinstalls, not Gems packages.
+- `owe`: dropped; Fristad uses `awww` from Arch repos instead.
 
 ## Not built: Gems#37 P2 (Edward decision needed)
 
