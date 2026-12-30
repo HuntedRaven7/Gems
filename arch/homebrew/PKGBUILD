@@ -2,7 +2,8 @@
 # Adapted from Lumaeris/homebrew-arch (`pkgs/homebrew/PKGBUILD`) by
 # Jill Fiore <contact@lumaeris.com>. Pinned to Gems' sources.env:
 # HOMEBREW_VERSION=v7.0.22, UBLUE_BREW_REF=15d3e6968ee007cfda0ea4704f5f97198a0ff804.
-# Re-check the ublue-brew sha256sum when Renovate bumps UBLUE_BREW_REF.
+# Re-check the ublue-brew sha256sum (and the brew-<ref> directory name in
+# package()) when Renovate bumps UBLUE_BREW_REF.
 
 pkgname=homebrew
 pkgver=7.0.22 # renovate: datasource=github-releases depName=Homebrew/brew
@@ -47,7 +48,7 @@ build() {
 }
 
 package() {
-  cp -a ublue-brew-15d3e6968ee007cfda0ea4704f5f97198a0ff804/system_files/. \
+  cp -a brew-15d3e6968ee007cfda0ea4704f5f97198a0ff804/system_files/. \
     "${pkgdir}/"
   tar --zstd -cf "${pkgdir}/usr/share/${pkgname}.tar.zst" \
     "home/linuxbrew/.linuxbrew"
