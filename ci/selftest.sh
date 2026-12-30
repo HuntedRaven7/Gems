@@ -14,6 +14,7 @@ cat > "${tmp}/allow" <<'ALLOW'
 # comment
 foo dependency-not-needed bar
 * unused-sodepend ld-linux
+*@aarch64 library-no-package-associated
 ALLOW
 cat > "${tmp}/ok" <<'FINDINGS'
 foo W: dependency-not-needed bar
@@ -24,6 +25,13 @@ PKGBUILD (foo) W: unused-sodepend ld-linux
 FINDINGS
 bash "${here}/namcap-check.sh" "${tmp}/ok" "${tmp}/allow" >/dev/null 2>&1 \
   || fail "namcap-check rejected allowlisted findings"
+
+printf '%s\n' "foo W: library-no-package-associated libc.so.6 ['usr/bin/foo']" > "${tmp}/arch"
+GEMS_NAMCAP_ARCH=aarch64 bash "${here}/namcap-check.sh" "${tmp}/arch" "${tmp}/allow" >/dev/null 2>&1 \
+  || fail "namcap-check ignored an @aarch64 entry on aarch64"
+if GEMS_NAMCAP_ARCH=x86_64 bash "${here}/namcap-check.sh" "${tmp}/arch" "${tmp}/allow" >/dev/null 2>&1; then
+  fail "namcap-check applied an @aarch64 entry on x86_64"
+fi
 
 for bad in 'foo W: dependency-not-needed baz' 'bar W: dependency-not-needed bar' 'foo E: invalid-license x' 'PKGBUILD (foo) E: file-referred-in-startdir'; do
   printf '%s\n' "$bad" > "${tmp}/bad"

@@ -4,6 +4,10 @@
 # line as `<pkgname> <E|W|I>: <tag> [arguments]`; informational (I) findings and
 # findings for split -debug packages are ignored.
 #
+# Allowlist entries may be limited to one build architecture with
+# PACKAGE@ARCH; the architecture being checked comes from GEMS_NAMCAP_ARCH
+# (default: uname -m).
+#
 # usage: namcap-check.sh FINDINGS_FILE [ALLOWLIST_FILE]
 set -euo pipefail
 
@@ -16,12 +20,17 @@ allowlist="${2:-$(dirname "${BASH_SOURCE[0]}")/namcap-allowlist.txt}"
 [[ -f $findings_file ]] || { echo "namcap-check: no findings file $findings_file" >&2; exit 1; }
 [[ -f $allowlist ]] || { echo "namcap-check: no allowlist $allowlist" >&2; exit 1; }
 
+build_arch="${GEMS_NAMCAP_ARCH:-$(uname -m)}"
 allow_pkg=()
 allow_tag=()
 allow_arg=()
 while read -r pkg tag arg; do
   [[ -z ${pkg:-} || $pkg == "#"* ]] && continue
   [[ -n ${tag:-} ]] || { echo "namcap-check: malformed allowlist line for '$pkg'" >&2; exit 1; }
+  if [[ $pkg == *@* ]]; then
+    [[ ${pkg#*@} == "$build_arch" ]] || continue
+    pkg="${pkg%@*}"
+  fi
   allow_pkg+=("$pkg")
   allow_tag+=("$tag")
   allow_arg+=("${arg:-}")

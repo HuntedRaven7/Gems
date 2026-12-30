@@ -1,14 +1,23 @@
 # Known namcap false positives. One entry per line:
 #
-#   PACKAGE TAG [ARGUMENT SUBSTRING]
+#   PACKAGE[@ARCH] TAG [ARGUMENT SUBSTRING]
 #
-# PACKAGE is the pkgname namcap reports (or * for any). TAG is the namcap tag
+# PACKAGE is the pkgname namcap reports (or * for any); @ARCH limits the entry
+# to builds for that architecture (x86_64 or aarch64). TAG is the namcap tag
 # (e.g. dependency-not-needed). The optional remainder of the line must appear
 # in the finding's arguments, so a single file or dependency can be allowed
 # without hiding the whole tag. Put the reason in a comment above each entry.
 # Blank lines and lines starting with # are ignored.
 
 # --- Seeded from the first clean-chroot run; reviewed finding by finding. ---
+
+# On Arch Linux ARM, namcap cannot map any linked shared library (libc.so.6,
+# libssl.so.4, ...) to its package, so it reports every library as
+# unassociated and every library dependency as unneeded. Dependency analysis
+# is therefore enforced on x86_64 builds of the same PKGBUILDs only.
+*@aarch64 library-no-package-associated
+*@aarch64 dependency-not-needed
+*@aarch64 libdepends-not-needed
 
 # The dynamic loader is listed by namcap as an unused shared-object dependency
 # of every ELF binary; it is not a package dependency.
