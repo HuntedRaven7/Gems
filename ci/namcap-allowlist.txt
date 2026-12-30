@@ -100,6 +100,33 @@ fristad-settings dependency-not-needed fristad-keyring
 # in Fristad, then drop this entry.
 fristad-settings systemd-location etc/systemd/system/
 
+# bootc ships empty drop-in directories, keeps upstream's /usr/libexec
+# layout, and links into /sysroot, which exists only on a booted bootc system.
+bootc empty-directory usr/lib/bootc/
+bootc empty-directory usr/share/doc/bootc/baseimage/
+bootc file-in-non-standard-dir usr/libexec
+bootc dangling-symlink usr/lib/bootc/storage
+bootc dangling-symlink usr/share/doc/bootc/baseimage/base/ostree
+
+# fristad is a distribution tree under /usr/share/fristad: its scripts import
+# in-tree modules (collectors, qs.*) and optional system ones (gi, fontTools)
+# that namcap cannot map, its initcpio hooks run under busybox ash, and its
+# ALSA UCM symlinks resolve only once copied into /usr/share/alsa/ucm2.
+fristad python-module-no-package-associated
+fristad qml-module-no-package-associated
+fristad library-no-package-associated ash
+fristad dangling-symlink usr/share/fristad/default/alsa/ucm2/
+fristad no-elffiles-not-any-package
+fristad pkgname-in-description
+fristad dependency-implicitly-satisfied qt6-declarative
+fristad dependency-implicitly-satisfied glib2
+# The keyrings, settings and compositor are what make it Fristad, not linked
+# libraries.
+fristad dependency-not-needed archlinux-keyring
+fristad dependency-not-needed fristad-keyring
+fristad dependency-not-needed fristad-settings
+fristad dependency-not-needed hyprland
+
 # fristad-keyring only installs the keyring files and calls pacman-key from its
 # install script.
 fristad-keyring no-elffiles-not-any-package
