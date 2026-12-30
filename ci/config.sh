@@ -14,10 +14,10 @@ GEMS_ARCH_PACKAGES=(bootc brew-proxy bootupd geode homebrew lima uupd voxtype pa
 # empty now that the Fristad v0.1.0 tag tarball checksum is verified.
 GEMS_ARCH_PENDING_CHECKSUMS=()
 # Established Gems toolset ships straight to the stable Arch channel (and the
-# legacy /gems/arch alias). New entries such as paru, the Fristad core
-# packages, and the Gems#37 P1 AUR set land in testing first and reach
-# stable only by promotion (promote.yml). bootc/bootupd/uupd/voxtype are
-# established, hence stable+testing (Gems#37 P0).
+# legacy /gems/arch alias): bootc/bootupd/uupd/voxtype/paru and friends are
+# established, hence stable+testing (Gems#37 P0). The Fristad core packages
+# and the Gems#37 P1 AUR set land in testing first and reach stable only by
+# promotion (promote.yml).
 GEMS_ARCH_STABLE_PACKAGES=(bootc brew-proxy bootupd geode homebrew lima uupd voxtype paru)
 GEMS_ARCH_CHANNELS=(stable testing)
 GEMS_ARCH_DEFAULT_CHANNEL=stable

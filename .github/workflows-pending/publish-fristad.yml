@@ -28,8 +28,18 @@ on:
 permissions:
   contents: read
 
+# Same writer group as the ci.yml publish job and promote.yml: only one
+# writer at a time to the user-site artifact branch (publish-user-site.sh
+# force-pushes a replaced tree, so a race would lose the other publish).
+concurrency:
+  group: gems-publish
+  cancel-in-progress: false
+
 jobs:
   publish-fristad:
+    # Publishing uses this checkout's ci/config.sh + ci/publish-arch.sh;
+    # never publish stable from an unmerged branch's copy of them.
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -45,6 +55,17 @@ jobs:
               --status=success --limit=1 --json databaseId --jq '.[0].databaseId')"
           fi
           [[ -n $run_id ]] || { echo "no successful CI run found" >&2; exit 1; }
+          # A manually supplied run_id gets the same checks as the
+          # auto-resolved one: a successful CI run on main. Publishing a
+          # PR or failed run's artifacts would put untested packages in
+          # stable (established set) without any gate.
+          read -r conclusion branch workflow <<<"$(gh run view "$run_id" \
+            --repo HuntedRaven7/Gems --json conclusion,headBranch,workflowName \
+            --jq '[.conclusion, .headBranch, .workflowName] | @tsv')"
+          if [[ $conclusion != success || $branch != main || $workflow != CI ]]; then
+            echo "run $run_id is not a successful CI run on main (conclusion=$conclusion branch=$branch workflow=$workflow)" >&2
+            exit 1
+          fi
           echo "id=$run_id" >>"$GITHUB_OUTPUT"
 
       - name: Download all Arch package artifacts
@@ -64,6 +85,10 @@ jobs:
           USER_SITE_BRANCH: ${{ vars.USER_SITE_BRANCH }}
           USER_SITE_URL: ${{ vars.USER_SITE_URL }}
         run: |
+          if [[ -z "${USER_SITE_TOKEN:-}" ]]; then
+            echo "USER_SITE_TOKEN is required to read previous published artifacts" >&2
+            exit 1
+          fi
           repo="${USER_SITE_REPO:-HuntedRaven7/huntedraven7.github.io}"
           branch="${USER_SITE_BRANCH:-gems-artifacts}"
           remote="${USER_SITE_URL:-https://x-access-token:${USER_SITE_TOKEN}@github.com/${repo}.git}"

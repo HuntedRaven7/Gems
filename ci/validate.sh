@@ -13,7 +13,16 @@ fail() {
 for script in "${GEMS_ROOT}"/ci/*.sh; do
   bash -n "$script" || fail "shell syntax error in $script"
 done
-[[ -x "${GEMS_ROOT}/ci/cache-key.sh" ]] || fail "ci/cache-key.sh is not executable"
+# Executable bits are not a hard gate: every ci/*.sh is invoked through
+# bash, and snapshot pushes (GitHub MCP push_files) strip mode 100755, so
+# failing here would block exactly the pushes that fix other things.
+# debian/rules and maintainer-script modes are restored in the build copy
+# by gems_copy_debian (ci/lib.sh). Warn so a human can restore the bit in
+# git when convenient; do not claim the bit survived a snapshot push.
+warn_exec() {
+  [[ -x $1 ]] || echo "validate: note: $1 is not executable in git (snapshot push strips exec bits; build restores where needed)"
+}
+for script in "${GEMS_ROOT}"/ci/*.sh; do warn_exec "$script"; done
 
 gems_load_sources
 
@@ -35,13 +44,50 @@ for package in "${GEMS_PACKAGES[@]}"; do
   [[ "$changelog_version" =~ ^[0-9] ]] \
     || fail "${package}: malformed first changelog entry '$changelog_version'"
 
-  [[ -x "${debian}/rules" ]] || fail "${package}: debian/rules is not executable"
+  warn_exec "${debian}/rules"
 
   fetch_script="${GEMS_ROOT}/packages/${package}/fetch.sh"
-  if [[ -f "$fetch_script" && ! -x "$fetch_script" ]]; then
-    fail "${package}: fetch.sh is not executable"
-  fi
+  [[ -f $fetch_script ]] && warn_exec "$fetch_script"
 done
+
+# Config and tree must agree: a package directory that is not in
+# ci/config.sh is never built, and a config entry without a directory
+# fails only deep inside a matrix job. Catch both here.
+for dir in "${GEMS_ROOT}"/arch/*/; do
+  package="$(basename "$dir")"
+  [[ " ${GEMS_ARCH_PACKAGES[*]} " == *" ${package} "* ]] \
+    || fail "arch/${package} exists but is not in GEMS_ARCH_PACKAGES (never built)"
+done
+for package in "${GEMS_ARCH_PACKAGES[@]}"; do
+  [[ -f "${GEMS_ROOT}/arch/${package}/PKGBUILD" ]] \
+    || fail "GEMS_ARCH_PACKAGES entry ${package} has no arch/${package}/PKGBUILD"
+  [[ -n ${GEMS_REPOS[$package]:-} ]] || fail "arch/${package}: no GEMS_REPOS entry"
+done
+for dir in "${GEMS_ROOT}"/packages/*/; do
+  package="$(basename "$dir")"
+  [[ " ${GEMS_PACKAGES[*]} " == *" ${package} "* ]] \
+    || fail "packages/${package} exists but is not in GEMS_PACKAGES (never built)"
+done
+for package in "${GEMS_ARCH_STABLE_PACKAGES[@]}"; do
+  [[ " ${GEMS_ARCH_PACKAGES[*]} " == *" ${package} "* ]] \
+    || fail "GEMS_ARCH_STABLE_PACKAGES entry ${package} is not in GEMS_ARCH_PACKAGES"
+done
+if ((${#GEMS_ARCH_PENDING_CHECKSUMS[@]})); then
+  echo "validate: note: excluded from the Arch build matrix (pending checksums): ${GEMS_ARCH_PENDING_CHECKSUMS[*]}"
+fi
+# Staged workflow copies must not go stale: once they match the live
+# workflows they are dead weight that a later move would silently revert
+# newer live changes with.
+if [[ -d "${GEMS_ROOT}/.github/workflows-pending" ]]; then
+  for staged in "${GEMS_ROOT}"/.github/workflows-pending/*.yml; do
+    [[ -e $staged ]] || continue
+    live="${GEMS_ROOT}/.github/workflows/$(basename "$staged")"
+    if [[ -f $live ]] && cmp -s "$staged" "$live"; then
+      fail ".github/workflows-pending/$(basename "$staged") is identical to the live workflow; delete the staging copy"
+    fi
+    echo "validate: note: staged workflow .github/workflows-pending/$(basename "$staged") not yet live"
+  done
+fi
 
 # Arch PKGBUILDs must carry the same pin as sources.env, with a Renovate
 # annotation so both files bump in one PR. Without this gate a sources.env
@@ -55,11 +101,47 @@ for pkgbuild in "${GEMS_ROOT}"/arch/*/PKGBUILD; do
     || fail "arch/${package}: pkgver ${pkgver} does not match sources.env pin ${pin} (update pkgver and sha256sums)"
   grep -Eq "^pkgver=[^[:space:]#]+ # renovate: datasource=[^[:space:]]+ depName=$(gems_package_repo "$package")([[:space:]]|$)" "$pkgbuild" \
     || fail "arch/${package}: pkgver line missing Renovate annotation for $(gems_package_repo "$package")"
+  bash -n "$pkgbuild" || fail "arch/${package}: PKGBUILD shell syntax error"
+  if grep -Eq 'TODO-compute' "$pkgbuild"; then
+    fail "arch/${package}: placeholder TODO-compute checksum"
+  fi
+  # Every sha256sums entry is a real digest, except SKIP for a detached
+  # signature source (.asc/.sig) whose package also pins validpgpkeys.
+  # SKIP on a tarball would silently disable source verification.
+  skip_count=0
+  while IFS= read -r sum; do
+    if [[ $sum == SKIP ]]; then
+      ((skip_count += 1))
+      grep -Eq '^validpgpkeys=' "$pkgbuild" \
+        && grep -Eq '\.(asc|sig)(::|['"'"'")])' "$pkgbuild" \
+        || fail "arch/${package}: SKIP checksum without a signature source and validpgpkeys"
+    elif [[ ! $sum =~ ^[0-9a-f]{64}$ ]]; then
+      fail "arch/${package}: malformed sha256sums entry '${sum}'"
+    fi
+  done < <(awk '/^sha256sums/ {in_sums=1} in_sums {print} in_sums && /\)/ {in_sums=0}' \
+      "$pkgbuild" | grep -Eo "'[^']+'" | tr -d "'")
+  # At most one SKIP per detached-signature source; a second SKIP can
+  # only be hiding an unverified tarball.
+  sig_count="$(grep -Ec '\.(asc|sig)(::|['"'"'")])' "$pkgbuild" || true)"
+  ((skip_count <= sig_count)) \
+    || fail "arch/${package}: ${skip_count} SKIP checksums but only ${sig_count} signature source(s)"
+  # CI builds only the arches ci/config.sh lists; each must be declared
+  # by the PKGBUILD itself (any = built once on x86_64).
+  pkg_arches="$(sed -n "s/^arch=(\(.*\))/\1/p" "$pkgbuild" | head -n1 | tr -d "'")"
+  # shellcheck disable=SC2086 # arch list is space-separated by design
+  for want in ${GEMS_ARCH_PKG_ARCHES[$package]:-x86_64 aarch64}; do
+    [[ " ${pkg_arches} " == *" ${want} "* ]] \
+      || fail "arch/${package}: ci/config.sh builds ${want} but PKGBUILD arch=(${pkg_arches})"
+  done
   srcinfo="${GEMS_ROOT}/arch/${package}/.SRCINFO"
   if [[ -f "$srcinfo" ]]; then
     srcinfo_ver="$(sed -n 's/^[[:space:]]*pkgver = //p' "$srcinfo" | head -n1)"
     [[ "$srcinfo_ver" == "$pkgver" ]] \
       || fail "arch/${package}: .SRCINFO pkgver ${srcinfo_ver} does not match PKGBUILD ${pkgver}"
+    pkgrel="$(sed -n 's/^pkgrel=\([^[:space:]#]*\).*/\1/p' "$pkgbuild" | head -n1)"
+    srcinfo_rel="$(sed -n 's/^[[:space:]]*pkgrel = //p' "$srcinfo" | head -n1)"
+    [[ "$srcinfo_rel" == "$pkgrel" ]] \
+      || fail "arch/${package}: .SRCINFO pkgrel ${srcinfo_rel} does not match PKGBUILD ${pkgrel}"
   fi
 done
 

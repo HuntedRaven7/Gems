@@ -66,7 +66,7 @@ mkdir -p "$src" "$outdir"
 
 fetch_script="${REPO}/packages/${package}/fetch.sh"
 if [[ -f "$fetch_script" ]]; then
-  "$fetch_script" "$src"
+  bash "$fetch_script" "$src"  # bash: snapshot pushes strip exec bits
 else
   gems_fetch_github_archive "$package" "$src"
 fi

@@ -58,6 +58,12 @@ while IFS= read -r line; do
     tag="${BASH_REMATCH[4]}"
     args="${BASH_REMATCH[5]}"
   else
+    # Anything namcap (or the shell around it) printed that is not a
+    # machine-readable finding is a tool error, not a pass. Empty lines
+    # are the only exception.
+    [[ -z $line ]] && continue
+    echo "namcap-check: unrecognized namcap output: $line" >&2
+    ((blocked += 1))
     continue
   fi
   [[ $severity == "I" || $pkg == *-debug ]] && continue

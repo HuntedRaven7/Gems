@@ -14,6 +14,8 @@
 #   GEMS_CHROOT_DIR    default /var/lib/gems-chroot
 #
 # usage: build-arch.sh PKGNAME OUT_DIR [LOCAL_DEP ...]
+# Local dependencies are looked up in OUT_DIR, then in $GEMS_LOCAL_DEP_DIR
+# when set, so CI can keep dependency builds out of the uploaded artifact.
 set -euo pipefail
 
 if (($# < 2)); then
@@ -134,6 +136,9 @@ if ((${#local_deps[@]})); then
   dep_names=()
   for dep in "${local_deps[@]}"; do
     dep_pkgs=("$out"/"${dep}"-[0-9]*.pkg.tar.zst)
+    if ((${#dep_pkgs[@]} == 0)) && [[ -n ${GEMS_LOCAL_DEP_DIR:-} ]]; then
+      dep_pkgs=("${GEMS_LOCAL_DEP_DIR}"/"${dep}"-[0-9]*.pkg.tar.zst)
+    fi
     ((${#dep_pkgs[@]})) || { echo "build-arch: missing local dependency ${dep} in ${out}" >&2; exit 1; }
     cp "${dep_pkgs[@]}" "${copy}/root/"
     for dep_pkg in "${dep_pkgs[@]}"; do
@@ -170,8 +175,12 @@ cp "${work}/src/PKGBUILD" "$check_dir/"
 for file in "${built[@]}"; do
   [[ "$file" == *-debug-* ]] || cp "$file" "$check_dir/"
 done
+# No '|| true': namcap exits 0 even when it reports findings, so a nonzero
+# status is a real failure (install error, crash, unreadable package) and
+# must fail the gate instead of leaving an empty/partial findings file that
+# namcap-check.sh would wave through.
 arch-nspawn -C /etc/pacman.conf -M /etc/makepkg.conf -c "$pacman_cache" "$copy" \
-  bash -c 'pacman -Syu --noconfirm --needed namcap >/dev/null && cd /gems-namcap && namcap -m PKGBUILD *.pkg.tar.zst > findings.txt 2>&1 || true'
+  bash -c 'pacman -Syu --noconfirm --needed namcap >/dev/null && cd /gems-namcap && namcap -m PKGBUILD *.pkg.tar.zst > findings.txt 2>&1'
 bash "${root}/ci/namcap-check.sh" "${check_dir}/findings.txt"
 
 cp "${built[@]}" "$out"/
