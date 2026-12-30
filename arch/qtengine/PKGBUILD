@@ -16,12 +16,12 @@ depends=(
   kcolorscheme
   kconfig
   kiconthemes
-  kconfigwidgets
   kconfigwidgets5
   kiconthemes5
   gcc-libs
   glibc
   qt6-base
+  qt6-declarative
   qt5-base
 )
 makedepends=(
@@ -36,7 +36,7 @@ conflicts=(
     "$_pkgname-git"
 )
 source=(
-    "${url}/archive/refs/tags/${pkgver}.tar.gz"
+    "${_pkgname}-${pkgver}.tar.gz::${url}/archive/refs/tags/${pkgver}.tar.gz"
     "config.example.json"
 )
 sha256sums=('8f70dd48c7c2d6d897a1cc023a5436574cfdc288be4f5c0648c6474dd0b4ce87'

@@ -14,7 +14,7 @@ options=(!lto)
 license=('MIT')
 depends=('gcc-libs' 'glibc')
 makedepends=('cargo')
-source=("$url/archive/refs/tags/$pkgver.tar.gz")
+source=("$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/$pkgver.tar.gz")
 sha256sums=('aebf678afd261852bd3ebf4689a9a7382c3e4e43a92864b77cbee2d26ec62e22')
 
 build() {
@@ -25,4 +25,5 @@ build() {
 package() {
     cd "$srcdir/$pkgname-$pkgver"
     cargo install --no-track --locked --root "$pkgdir/usr" --path .
+    install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
 }

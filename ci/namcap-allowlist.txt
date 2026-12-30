@@ -147,3 +147,24 @@ fristad dependency-not-needed hyprland
 # install script.
 fristad-keyring no-elffiles-not-any-package
 fristad-keyring dependency-not-needed pacman
+
+# --- Gems#37 P1 packages, first clean-chroot run ---
+# namcap names libstdc++ directly; Arch convention is gcc-libs (see above).
+* dependency-implicitly-satisfied libstdc++
+# disktree-bin is a prebuilt GPUI binary; it dlopens Wayland/GL at runtime
+# and its per-arch release tarballs name the host type.
+disktree-bin dependency-not-needed wayland
+disktree-bin dependency-not-needed libglvnd
+disktree-bin specific-host-type-used
+# qtengine plugins link its own common libraries via a relative runpath and
+# KF5 config through kconfigwidgets5's dependency chain.
+qtengine insecure-runpath
+qtengine library-no-package-associated libqt5engine-common.so
+qtengine library-no-package-associated libqt6engine-common.so
+qtengine dependency-implicitly-satisfied kconfig5
+# vkbasalt shells out to glslang for shader compilation at runtime.
+vkbasalt dependency-not-needed glslang
+# xpadneo-dkms is DKMS source; dkms/bluez are runtime, not linked.
+xpadneo-dkms dependency-not-needed dkms
+xpadneo-dkms dependency-not-needed bluez
+xpadneo-dkms dependency-not-needed bluez-utils

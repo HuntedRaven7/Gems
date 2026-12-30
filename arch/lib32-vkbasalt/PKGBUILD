@@ -10,7 +10,7 @@ pkgrel=1
 pkgdesc='A Vulkan post-processing layer. Some of the effects are CAS, FXAA, SMAA, deband.'
 arch=('x86_64')
 url='https://github.com/DadSchoorse/vkBasalt'
-license=('zlib')
+license=('Zlib')
 # vkbasalt is an intra-repo dependency: CI builds it locally first and
 # preinstalls it into this build chroot (see .github/workflows/ci.yml).
 depends=('lib32-glibc' 'lib32-gcc-libs' 'lib32-libx11' 'vkbasalt')

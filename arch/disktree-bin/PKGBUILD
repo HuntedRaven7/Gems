@@ -10,7 +10,7 @@ pkgdesc="A treemap for finding and removing what fills your disk, for Omarchy. R
 arch=('x86_64' 'aarch64')
 url="https://github.com/tobi/disktree"
 license=('MIT')
-depends=('gcc-libs' 'wayland' 'libxkbcommon' 'libxkbcommon-x11' 'libxcb'
+depends=('gcc-libs' 'glibc' 'hicolor-icon-theme' 'wayland' 'libxkbcommon' 'libxkbcommon-x11' 'libxcb'
          'libglvnd')
 optdepends=('mesa: GL driver for rendering (or your GPU vendor driver)'
             'trash-cli: move marked files to the trash with trash-put'
