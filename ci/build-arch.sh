@@ -1,7 +1,18 @@
 #!/usr/bin/env bash
-# Build one Arch package from arch/<pkgname>/PKGBUILD in an Arch Linux environment.
-# Optional LOCAL_DEP arguments are installed from OUT_DIR before makepkg --syncdeps
+# Build one Arch package from arch/<pkgname>/PKGBUILD in a clean chroot
+# (devtools: mkarchroot + makechrootpkg), then run the namcap gate on it.
+#
+# Must run as root inside an Arch Linux environment with devtools installed and
+# enough privilege for systemd-nspawn (a --privileged container in CI).
+# Optional LOCAL_DEP arguments are installed into the build chroot from OUT_DIR
 # so intra-repo dependencies resolve without a published repository.
+#
+# The pacman cache and the cargo and Go module caches are kept outside the
+# chroot so CI can persist them between runs:
+#   GEMS_PACMAN_CACHE  default /var/cache/pacman/pkg
+#   GEMS_TOOL_CACHE    default /var/cache/gems (cargo/, go/)
+#   GEMS_CHROOT_DIR    default /var/lib/gems-chroot
+#
 # usage: build-arch.sh PKGNAME OUT_DIR [LOCAL_DEP ...]
 set -euo pipefail
 
@@ -11,44 +22,156 @@ if (($# < 2)); then
 fi
 
 pkg="$1"
-out="$2"
+mkdir -p "$2"
+out="$(cd "$2" && pwd)"
 shift 2
 local_deps=("$@")
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+chroot="${GEMS_CHROOT_DIR:-/var/lib/gems-chroot}"
+pacman_cache="${GEMS_PACMAN_CACHE:-/var/cache/pacman/pkg}"
+tool_cache="${GEMS_TOOL_CACHE:-/var/cache/gems}"
+# makechrootpkg builds as uid 1000 with this home inside the chroot.
+build_home=/build
+
 [[ -f "${root}/arch/${pkg}/PKGBUILD" ]] || { echo "build-arch: missing arch/${pkg}/PKGBUILD" >&2; exit 1; }
+if ((EUID != 0)); then
+  echo "build-arch: must run as root (systemd-nspawn clean chroot)" >&2
+  exit 1
+fi
+for tool in mkarchroot makechrootpkg arch-nspawn; do
+  command -v "$tool" >/dev/null || { echo "build-arch: ${tool} not found (install devtools)" >&2; exit 1; }
+done
 
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
-cp -a "${root}/arch/${pkg}/." "$work/"
+mkdir -p "${work}/src" "${work}/pkgs" "${work}/logs"
+cp -a "${root}/arch/${pkg}/." "${work}/src/"
 
 # Refuse to build until placeholder checksums are replaced with real sha256
 # digests computed from the pinned upstream source.
-if grep -Eq 'TODO-compute' "${work}/PKGBUILD"; then
+if grep -Eq 'TODO-compute' "${work}/src/PKGBUILD"; then
   echo "build-arch: ${pkg} has placeholder sha256sums; compute checksums from the pinned source first" >&2
   exit 1
 fi
 
-# Install any locally built dependencies (fristad-keyring, fristad-settings)
-# so --syncdeps can resolve them without a published pacman database.
-if ((${#local_deps[@]})); then
-  shopt -s nullglob
-  for dep in "${local_deps[@]}"; do
-    dep_pkgs=("$out"/"${dep}"-*.pkg.tar.zst)
-    ((${#dep_pkgs[@]})) || { echo "build-arch: missing local dependency ${dep} in ${out}" >&2; exit 1; }
-    pacman -U --noconfirm --needed --overwrite "*" "${dep_pkgs[@]}"
-  done
+# systemd-nspawn reads the host machine ID, which container images leave
+# missing or empty.
+if ! grep -Eqx '[0-9a-f]{32}' /etc/machine-id 2>/dev/null; then
+  { tr -d '-' < /proc/sys/kernel/random/uuid > /etc/machine-id; } 2>/dev/null \
+    || { umount /etc/machine-id 2>/dev/null; tr -d '-' < /proc/sys/kernel/random/uuid > /etc/machine-id; }
 fi
 
-# makepkg refuses to run as root; run as the unprivileged builder user and let
-# sudo handle --syncdeps. Skip upstream PGP signature checks (keyserver-dependent)
-# while keeping sha256sums verification.
-chown -R builder:builder "$work"
+# Wrap systemd-nspawn for use inside a container:
+# - arch-nspawn passes --slice, which needs a systemd manager on the system
+#   bus. A container has none, so drop it and keep the current unit.
+# - arch-nspawn rewrites the chroot mirrorlist assuming Arch's
+#   <mirror>/$repo/os/$arch layout. Arch Linux ARM mirrors use
+#   <mirror>/$arch/$repo, so every repo ends up pointing at extra and most
+#   downloads 404. Copy the host's mirrorlists back in after that rewrite.
+#   The chroot uses the host pacman.conf, so these are the mirrors it expects.
+if [[ ! -x /usr/local/bin/systemd-nspawn ]]; then
+  cat > /usr/local/bin/systemd-nspawn <<'SHIM'
+#!/bin/bash
+args=()
+for arg in "$@"; do
+  case $arg in
+    --slice=*) ;;
+    --directory=*)
+      dir="${arg#--directory=}"
+      for list in /etc/pacman.d/*mirrorlist*; do
+        [[ -f $list ]] && cp "$list" "${dir}${list}"
+      done
+      args+=("$arg")
+      ;;
+    *) args+=("$arg") ;;
+  esac
+done
+exec /usr/bin/systemd-nspawn --keep-unit "${args[@]}"
+SHIM
+  chmod 755 /usr/local/bin/systemd-nspawn
+fi
+
+# Clean root chroot with base-devel only. It is created once per job and
+# reused; every build runs in a fresh copy of it (makechrootpkg -c), so nothing
+# leaks between packages. The host's pacman.conf and makepkg.conf are reused so
+# the same mirrors and architecture apply to x86_64 and aarch64.
+mkdir -p "$pacman_cache" "${tool_cache}/cargo" "${tool_cache}/go"
+if [[ ! -d "${chroot}/root" ]]; then
+  # pacstrap copies the host keyring into the chroot, and keyring install
+  # hooks there need a local signing key. Some images (the aarch64 one) ship
+  # the keyring without one.
+  if [[ -z $(pacman-key --list-secret-keys 2>/dev/null) ]]; then
+    pacman-key --init
+    pacman-key --populate
+  fi
+  # Every architecture publishes zstd packages; the Arch Linux ARM default
+  # PKGEXT is .pkg.tar.xz.
+  makepkg_conf="${work}/makepkg.conf"
+  cp /etc/makepkg.conf "$makepkg_conf"
+  printf '%s\n' "PKGEXT='.pkg.tar.zst'" >> "$makepkg_conf"
+  mkdir -p "$chroot"
+  mkarchroot -C /etc/pacman.conf -M "$makepkg_conf" -c "$pacman_cache" "${chroot}/root" base-devel
+fi
+chown -R 1000:1000 "${tool_cache}/cargo" "${tool_cache}/go"
+
+# makechrootpkg runs as root here (no sudo), so it needs a named unprivileged
+# user to own the build files; it maps that user to the chroot's build user.
+id builder >/dev/null 2>&1 || useradd -m -s /bin/bash builder
+chown -R builder: "${work}"
+
+shopt -s nullglob
+chroot_args=(-r "$chroot" -U builder
+  -d "${tool_cache}/cargo:${build_home}/.cargo"
+  -d "${tool_cache}/go:${build_home}/go")
+copy="${chroot}/copy"
+rm -rf "$copy"
+if ((${#local_deps[@]})); then
+  # Fresh working copy with the locally built intra-repo dependencies
+  # preinstalled. They go in with --overwrite, as before the chroot move:
+  # fristad-settings currently replaces /etc files owned by filesystem and pam
+  # (nsswitch.conf, security/faillock.conf), which a plain install rejects.
+  cp -a --reflink=auto "${chroot}/root" "$copy"
+  dep_names=()
+  for dep in "${local_deps[@]}"; do
+    dep_pkgs=("$out"/"${dep}"-[0-9]*.pkg.tar.zst)
+    ((${#dep_pkgs[@]})) || { echo "build-arch: missing local dependency ${dep} in ${out}" >&2; exit 1; }
+    cp "${dep_pkgs[@]}" "${copy}/root/"
+    for dep_pkg in "${dep_pkgs[@]}"; do
+      dep_names+=("/root/${dep_pkg##*/}")
+    done
+  done
+  arch-nspawn -c "$pacman_cache" "$copy" pacman -U --noconfirm --overwrite '*' -- "${dep_names[@]}"
+  rm -f "${copy}"/root/*.pkg.tar.zst
+else
+  # Fresh working copy of the clean root for every build.
+  chroot_args+=(-c)
+fi
+
+# Upstream PGP checks are skipped (keyserver-dependent); sha256sums
+# verification stays on, and the checksum pins in each PKGBUILD are the trust
+# anchor. Tests are skipped as before.
 (
-  cd "$work"
-  runuser -u builder -- env HOME=/home/builder GOPATH=/home/builder/go \
-    PKGDEST="$work" \
-    makepkg --syncdeps --noconfirm --noprogressbar --clean --skippgpcheck --nocheck
+  cd "${work}/src"
+  PKGDEST="${work}/pkgs" LOGDEST="${work}/logs" \
+    makechrootpkg "${chroot_args[@]}" -- \
+    --syncdeps --noconfirm --noprogressbar --log --skippgpcheck --nocheck
 )
 
-mkdir -p "$out"
-cp "$work"/*.pkg.tar.zst "$out"/
+built=("${work}"/pkgs/*.pkg.tar.zst)
+((${#built[@]})) || { echo "build-arch: ${pkg} produced no packages" >&2; exit 1; }
+
+# namcap gate. It runs inside the build chroot copy that makechrootpkg leaves
+# at ${chroot}/copy, so dependency analysis sees the package's real
+# dependencies. Split -debug packages are not published and are not checked.
+check_dir="${copy}/gems-namcap"
+rm -rf "$check_dir"
+mkdir -p "$check_dir"
+cp "${work}/src/PKGBUILD" "$check_dir/"
+for file in "${built[@]}"; do
+  [[ "$file" == *-debug-* ]] || cp "$file" "$check_dir/"
+done
+arch-nspawn -C /etc/pacman.conf -M /etc/makepkg.conf -c "$pacman_cache" "$copy" \
+  bash -c 'pacman -Syu --noconfirm --needed namcap >/dev/null && cd /gems-namcap && namcap -m PKGBUILD *.pkg.tar.zst > findings.txt 2>&1 || true'
+bash "${root}/ci/namcap-check.sh" "${check_dir}/findings.txt"
+
+cp "${built[@]}" "$out"/

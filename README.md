@@ -29,15 +29,17 @@ Arch-only packages (no Debian packaging; see [`arch/README.md`](arch/README.md))
 | Package | Upstream | Notes |
 | --- | --- | --- |
 | `paru` | <https://github.com/Morganamilo/paru> | AUR helper adapted from the AUR PKGBUILD; `x86_64` and `aarch64` |
+| `chunkah` | <https://github.com/coreos/chunkah> | Content-based OCI layer chunker for bootc image rechunking; not in Arch `extra`; `x86_64` and `aarch64`; lands in `testing` first |
 | `fristad-keyring` | <https://github.com/HuntedRaven7/Fristad> | Trusts Gems signing key `652ACCB51DC2BF37158B7E350ECBDB17AEE9F8E7` from `https://edward.tarxz.zip/gems/repo.gpg.asc`; `x86_64` |
-| `fristad-settings` | <https://github.com/HuntedRaven7/Fristad> | System-owned `/etc` and install data pinned to `v0.1.1`; `x86_64` |
-| `fristad` | <https://github.com/HuntedRaven7/Fristad> | Core CLI, shell, themes and defaults pinned to `v0.1.1`; `x86_64` |
+| `fristad-settings` | <https://github.com/HuntedRaven7/Fristad> | System-owned `/etc` and install data pinned to `FRISTAD_VERSION`; `x86_64` |
+| `fristad` | <https://github.com/HuntedRaven7/Fristad> | Core CLI, shell, themes and defaults pinned to `FRISTAD_VERSION`; `x86_64` |
 
 ## Repository layout
 
 ```text
 sources.env              pinned upstream releases (Renovate-managed)
 ci/                      build, backport, validation, drift, and publish scripts
+ci/namcap-allowlist.txt  known namcap false positives for the Arch gate
 arch/<name>/PKGBUILD     Arch packaging for each package (pinned to sources.env)
 packages/<name>/debian/  Debian packaging for each package
 packages/<name>/fetch.sh optional source fetch hook for non-release sources
@@ -54,8 +56,8 @@ renovate.json5           Renovate configuration
 1. `ci/validate.sh` checks pins, metadata, scripts, and the backport manifest.
 2. Backports are rebuilt in `debian:<suite>` containers, oldest dependency first as listed in `backports/manifest.json`.
 3. Every package is built for every suite in a fresh container by installing its declared Build-Depends and running `dpkg-buildpackage -us -uc -b`. Upstream test suites run through `dh_auto_test`; lintian errors fail the build, warnings are reported.
-4. The `arch` matrix builds the pinned PKGBUILDs natively for `x86_64` and `aarch64` in Arch Linux containers as an unprivileged user, caching built packages and toolchains. `fristad` builds in a follow-up `arch-fristad` job once `fristad-keyring` and `fristad-settings` are ready.
-5. On `main`, all artifacts are assembled into the signed APT suites and two signed Arch pacman channels (`stable`, `testing`), then deployed to the user site at `https://edward.tarxz.zip/gems`. New Arch packages land in `testing` first; promotion to `stable` copies the exact tested artifacts without rebuilding.
+4. The `arch` matrix builds every PKGBUILD for `x86_64` and `aarch64` (as listed in `ci/config.sh`) in a clean `devtools` chroot (`mkarchroot` + `makechrootpkg`, in a privileged Arch Linux container), on pull requests and on `main`. After each build `namcap` checks the PKGBUILD and the built package inside that chroot. Any namcap error or warning that is not listed in [`ci/namcap-allowlist.txt`](ci/namcap-allowlist.txt) fails the job. Built packages, the pacman cache and the cargo/Go module caches are cached. `fristad` builds in a follow-up `arch-fristad` job once `fristad-keyring` and `fristad-settings` are ready.
+5. On `main`, all artifacts are assembled into the signed APT suites and two signed Arch pacman channels (`stable`, `testing`), then deployed to the user site at `https://edward.tarxz.zip/gems`. The publish job only runs when every Debian and Arch build and namcap gate succeeded, so a failed build leaves both channels untouched. New Arch packages and every Fristad core package land in `testing` first; promotion to `stable` copies the exact tested artifacts without rebuilding.
 
 Ubuntu packages are built in `ubuntu:26.04` / `ubuntu:26.10` containers and published as `resolute` / `stonking`. Use the codename in the APT source line, e.g. `deb ... https://edward.tarxz.zip/gems resolute main`.
 
@@ -105,7 +107,7 @@ The public key is `https://edward.tarxz.zip/gems/repo.gpg.asc` with fingerprint 
 
 Each channel's pacman database (`gems.db.tar.gz`) is signed with the same GPG key (`gems.db.sig`); individual packages are unsigned (`Required DatabaseOptional`). CI-generated `.SRCINFO` files for every PKGBUILD are published under `https://edward.tarxz.zip/gems/arch/srcinfo/`.
 
-To promote tested packages from `testing` to `stable`, dispatch `.github/workflows/ci.yml` on `main` with `promote_arch=all` (or a comma-separated list such as `fristad,fristad-settings,fristad-keyring,paru`). `ci/publish-arch.sh promote` copies the exact `.pkg.tar.zst` artifacts and detached signatures, regenerates and signs the `stable` database, and refreshes the `/gems/arch` alias without rebuilding.
+Fristad core packages (`fristad`, `fristad-settings`, `fristad-keyring`) use CalVer versions: `YYYY.MM` for the monthly release and `YYYY.MM.N` for security fast-lane releases. To promote tested packages from `testing` to `stable`, run the [`Promote Arch packages`](.github/workflows/promote.yml) workflow (`workflow_dispatch`, `main` only) with the package names (or `all`) and, for Fristad, the `expect_version` it must carry. It verifies the signature on the testing databases, copies the exact `.pkg.tar.zst` artifacts and detached signatures, regenerates and re-signs the `stable` databases with the existing signing key, and refreshes the `/gems/arch` alias. Nothing is rebuilt. See [`arch/README.md`](arch/README.md#releasing-fristad-calver) for the full release steps.
 
 ## Local builds
 

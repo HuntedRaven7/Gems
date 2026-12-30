@@ -1,0 +1,149 @@
+# Known namcap false positives. One entry per line:
+#
+#   PACKAGE[@ARCH] TAG [ARGUMENT SUBSTRING]
+#
+# PACKAGE is the pkgname namcap reports (or * for any); @ARCH limits the entry
+# to builds for that architecture (x86_64 or aarch64). TAG is the namcap tag
+# (e.g. dependency-not-needed). The optional remainder of the line must appear
+# in the finding's arguments, so a single file or dependency can be allowed
+# without hiding the whole tag. Put the reason in a comment above each entry.
+# Blank lines and lines starting with # are ignored.
+
+# --- Seeded from the first clean-chroot run; reviewed finding by finding. ---
+
+# On Arch Linux ARM, namcap cannot map any linked shared library (libc.so.6,
+# libssl.so.4, ...) to its package, so it reports every library as
+# unassociated and every library dependency as unneeded. Dependency analysis
+# is therefore enforced on x86_64 builds of the same PKGBUILDs only.
+*@aarch64 library-no-package-associated
+*@aarch64 dependency-not-needed
+*@aarch64 libdepends-not-needed
+
+# The dynamic loader is listed by namcap as an unused shared-object dependency
+# of every ELF binary; it is not a package dependency.
+* unused-sodepend ld-linux
+# Go binaries link libresolv through the net package resolver.
+* unused-sodepend libresolv.so
+
+# namcap wants libgcc/glibc named through the package that owns them; Arch
+# packaging convention is to list gcc-libs and glibc explicitly.
+* dependency-implicitly-satisfied libgcc
+* dependency-implicitly-satisfied glibc
+* dependency-not-needed gcc-libs
+# bash is part of the base system every Arch install has.
+* dependency-implicitly-satisfied bash
+
+# Go release binaries from upstream Makefiles; hardening flags are an
+# upstream build setting, not something this recipe controls.
+uupd elffile-nopie
+uupd elffile-without-relro
+lima elffile-without-relro
+
+# lima is x86_64-only and names its guest agent and QEMU backend by host type.
+lima specific-host-type-used x86_64
+
+# uupd shells out to systemd and libnotify at runtime (no linked library).
+uupd dependency-not-needed libnotify
+uupd dependency-not-needed systemd
+
+# bootupd runs grub tools and efibootmgr as subprocesses.
+bootupd dependency-not-needed grub
+bootupd dependency-not-needed efibootmgr
+# Upstream installs the bootupd daemon to /usr/libexec and the pacman
+# file-owner helper is a shell script that calls bash.
+bootupd elffile-not-in-allowed-dirs usr/libexec/bootupd
+bootupd file-in-non-standard-dir usr/libexec
+bootupd library-no-package-associated bash
+# TODO: bootupd links libssl/libcrypto but does not list openssl in depends.
+# Fix in the recipe with a pkgrel bump, then drop this entry.
+bootupd dependency-implicitly-satisfied openssl
+
+# geode is a Python TUI that runs these tools as subprocesses, and its console
+# script imports its own module.
+geode dependency-not-needed coreutils
+geode dependency-not-needed cryptsetup
+geode dependency-not-needed openssl
+geode dependency-not-needed podman
+geode dependency-not-needed skopeo
+geode dependency-not-needed sudo
+geode dependency-not-needed util-linux
+geode python-module-no-package-associated geode.cli.main
+
+# brew-proxy keeps upstream's /usr/libexec layout and talks to homebrew,
+# dbus and polkit at runtime.
+brew-proxy elffile-not-in-allowed-dirs usr/libexec/brew-proxy
+brew-proxy file-in-non-standard-dir usr/libexec
+brew-proxy dependency-not-needed homebrew
+brew-proxy dependency-not-needed dbus
+brew-proxy dependency-not-needed polkit
+
+# homebrew ships a prebuilt prefix tarball and shell hooks (no ELF files of its
+# own), an optional fish hook, and runs curl, git and zstd at runtime.
+homebrew no-elffiles-not-any-package
+homebrew library-no-package-associated fish
+homebrew dependency-not-needed curl
+homebrew dependency-not-needed git
+homebrew dependency-not-needed zstd
+
+# paru runs git as a subprocess for AUR clones.
+paru dependency-not-needed git
+
+# fristad-settings is architecture-independent data marked x86_64 because
+# Fristad v1 is x86_64-only, and depends on the keyrings so pacman trusts the
+# Gems repository before it is used.
+fristad-settings no-elffiles-not-any-package
+fristad-settings dependency-not-needed archlinux-keyring
+fristad-settings dependency-not-needed fristad-keyring
+# TODO(Fristad): fristad-settings installs its systemd units and drop-ins under
+# /etc/systemd/system (copied verbatim from the Fristad etc/ tree). Packaged
+# units belong in /usr/lib/systemd/system, leaving /etc to the admin. Move them
+# in Fristad, then drop this entry.
+fristad-settings systemd-location etc/systemd/system/
+
+# bootc ships empty drop-in directories, keeps upstream's /usr/libexec
+# layout, and links into /sysroot, which exists only on a booted bootc system.
+bootc empty-directory usr/lib/bootc/
+bootc empty-directory usr/share/doc/bootc/baseimage/
+bootc file-in-non-standard-dir usr/libexec
+bootc dangling-symlink usr/lib/bootc/storage
+bootc dangling-symlink usr/share/doc/bootc/baseimage/base/ostree
+
+# bootc runs skopeo as a subprocess. Its PKGBUILD (from hecknt/arch-bootc-pkgs)
+# still targets openssl-3, but the build links Arch's default openssl and pcre2,
+# which other dependencies pull in.
+# TODO: switch depends from openssl-3 to openssl (and drop the openssl-3
+# PKG_CONFIG_PATH) with a pkgrel bump, then drop the three openssl/pcre2 lines.
+bootc dependency-not-needed skopeo
+bootc dependency-not-needed openssl-3
+bootc dependency-implicitly-satisfied openssl
+bootc dependency-implicitly-satisfied pcre2
+
+# voxtype ships optional Quickshell/Omarchy QML front-ends; their modules come
+# from quickshell and the shell at runtime.
+voxtype qml-module-no-package-associated
+# voxtype runs the curl CLI to download speech models; it does not link libcurl.
+voxtype dependency-not-needed curl
+
+# fristad is a distribution tree under /usr/share/fristad: its scripts import
+# in-tree modules (collectors, qs.*) and optional system ones (gi, fontTools)
+# that namcap cannot map, its initcpio hooks run under busybox ash, and its
+# ALSA UCM symlinks resolve only once copied into /usr/share/alsa/ucm2.
+fristad python-module-no-package-associated
+fristad qml-module-no-package-associated
+fristad library-no-package-associated ash
+fristad dangling-symlink usr/share/fristad/default/alsa/ucm2/
+fristad no-elffiles-not-any-package
+fristad pkgname-in-description
+fristad dependency-implicitly-satisfied qt6-declarative
+fristad dependency-implicitly-satisfied glib2
+# The keyrings, settings and compositor are what make it Fristad, not linked
+# libraries.
+fristad dependency-not-needed archlinux-keyring
+fristad dependency-not-needed fristad-keyring
+fristad dependency-not-needed fristad-settings
+fristad dependency-not-needed hyprland
+
+# fristad-keyring only installs the keyring files and calls pacman-key from its
+# install script.
+fristad-keyring no-elffiles-not-any-package
+fristad-keyring dependency-not-needed pacman

@@ -13,7 +13,7 @@ pkgbase = uupd
 	optdepends = bootc
 	optdepends = distrobox
 	optdepends = flatpak
-	source = https://github.com/ublue-os/uupd/archive/refs/tags/v1.5.10.tar.gz
+	source = uupd-1.5.10.tar.gz::https://github.com/ublue-os/uupd/archive/refs/tags/v1.5.10.tar.gz
 	sha256sums = 2c88916eaf30d71200f8183be55f88a45363bf8301d01d1ce8f27b1da73df04d
 
 pkgname = uupd

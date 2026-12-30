@@ -63,6 +63,19 @@ for pkgbuild in "${GEMS_ROOT}"/arch/*/PKGBUILD; do
   fi
 done
 
+# Fristad core packages are released as CalVer (YYYY.MM, fast lane YYYY.MM.N)
+# through ci/bump-fristad.sh. The pre-CalVer v0.1.1 pin is tolerated until the
+# first CalVer tag exists; anything else off-format is an error.
+fristad_pin="$(gems_package_version fristad)"
+fristad_ver="${fristad_pin#v}"
+if [[ ! "$fristad_ver" =~ ^[0-9]{4}\.(0[1-9]|1[0-2])(\.[1-9][0-9]*)?$ ]]; then
+  [[ "$fristad_ver" == "0.1.1" ]] \
+    || fail "FRISTAD_VERSION ${fristad_pin} is not CalVer (YYYY.MM or YYYY.MM.N); use ci/bump-fristad.sh"
+  echo "validate: note: FRISTAD_VERSION ${fristad_pin} predates CalVer"
+fi
+
+bash "${GEMS_ROOT}/ci/selftest.sh" || fail "ci/selftest.sh failed"
+
 if [[ -f "${GEMS_ROOT}/backports/manifest.json" ]]; then
   while IFS=$'\t' read -r name mode version_var; do
     [[ "$mode" == upstream ]] || continue

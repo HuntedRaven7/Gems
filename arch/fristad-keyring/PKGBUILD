@@ -14,10 +14,11 @@ makedepends=('gnupg')
 source=(
   "${pkgname}-${pkgver}.tar.gz::https://github.com/HuntedRaven7/Fristad/archive/refs/tags/v${pkgver}.tar.gz"
   "repo.gpg.asc::https://edward.tarxz.zip/gems/repo.gpg.asc"
+  "README.fristad-keyring"
 )
 # Verified sha256sums of the Fristad v0.1.1 tag tarball and the published Gems
 # public key (fingerprint 652ACCB51DC2BF37158B7E350ECBDB17AEE9F8E7).
-sha256sums=('91e3619497ee6f0a397e65761cdc1531dd3bf4898e71f337cdc354d57faf7ee6' 'b59dbe8fbb409cc29c4b34fbf76196ff398ec98a6f85507cbd305bac07f22455')
+sha256sums=('91e3619497ee6f0a397e65761cdc1531dd3bf4898e71f337cdc354d57faf7ee6' 'b59dbe8fbb409cc29c4b34fbf76196ff398ec98a6f85507cbd305bac07f22455' '2b638ddffb12aeca4207543acdb590ec50a2172f7373468cf6a12453700246a6')
 
 prepare() {
   # Fail early if the published public key is not the expected Gems key.
@@ -39,6 +40,6 @@ package() {
     > "${pkgdir}/usr/share/pacman/keyrings/fristad-trusted"
   install -Dm644 "Fristad-${pkgver}/LICENSE" \
     "${pkgdir}/usr/share/licenses/${pkgname}/LICENSE"
-  install -Dm644 "${startdir}/README.fristad-keyring" \
+  install -Dm644 README.fristad-keyring \
     "${pkgdir}/usr/share/doc/${pkgname}/README"
 }

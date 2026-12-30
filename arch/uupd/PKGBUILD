@@ -15,7 +15,7 @@ makedepends=(go
 optdepends=(bootc
   distrobox
   flatpak)
-source=(https://github.com/ublue-os/$pkgname/archive/refs/tags/v$pkgver.tar.gz)
+source=("$pkgname-$pkgver.tar.gz::https://github.com/ublue-os/$pkgname/archive/refs/tags/v$pkgver.tar.gz")
 sha256sums=('2c88916eaf30d71200f8183be55f88a45363bf8301d01d1ce8f27b1da73df04d')
 
 build() {

@@ -5,12 +5,6 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
-    inputs:
-      promote_arch:
-        description: 'Promote Arch packages testing -> stable (comma-separated names, or "all"); leave empty for a normal publish'
-        required: false
-        default: ''
-        type: string
 
 permissions:
   contents: read
@@ -25,6 +19,8 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
+      - name: ShellCheck new CI scripts
+        run: shellcheck -x -S warning ci/build-arch.sh ci/namcap-check.sh ci/bump-fristad.sh ci/selftest.sh
       - name: Validate repository metadata
         run: bash ci/validate.sh
 
@@ -138,10 +134,12 @@ jobs:
           if-no-files-found: ignore
 
   arch:
-    if: github.event_name != 'pull_request' && (github.event_name != 'workflow_dispatch' || inputs.promote_arch == '')
     needs: [validate, matrix]
     runs-on: ${{ matrix.arch == 'aarch64' && 'ubuntu-24.04-arm' || 'ubuntu-latest' }}
-    container: ${{ matrix.arch == 'aarch64' && 'ghcr.io/pkgforge-dev/archlinux:aarch64' || 'archlinux:latest' }}
+    # --privileged: devtools builds in a clean systemd-nspawn chroot.
+    container:
+      image: ${{ matrix.arch == 'aarch64' && 'ghcr.io/pkgforge-dev/archlinux:aarch64' || 'archlinux:latest' }}
+      options: --privileged
     timeout-minutes: 180
     strategy:
       fail-fast: false
@@ -149,28 +147,24 @@ jobs:
         include: ${{ fromJSON(needs.matrix.outputs.arch_packages) }}
     steps:
       - uses: actions/checkout@v7
-      - name: Install base build tools
+      - name: Install devtools (clean chroot builds)
         run: |
-          pacman -Syu --needed --noconfirm base-devel ca-certificates git sudo zstd
-          useradd -m -G wheel -s /bin/bash builder
-          printf '%s\n' '%wheel ALL=(ALL:ALL) NOPASSWD: ALL' > /etc/sudoers.d/wheel
-          chmod 440 /etc/sudoers.d/wheel
+          pacman -Syu --needed --noconfirm ca-certificates devtools git zstd
       - name: Restore built Arch package
         id: restore
         uses: actions/cache/restore@v6
         with:
           path: arch-out
-          key: arch-pkg-${{ matrix.arch }}-${{ matrix.pkg }}-${{ hashFiles(format('arch/{0}/PKGBUILD', matrix.pkg), 'sources.env') }}
+          key: arch-pkg-${{ matrix.arch }}-${{ matrix.pkg }}-${{ hashFiles(format('arch/{0}/PKGBUILD', matrix.pkg), 'ci/build-arch.sh', 'ci/namcap-check.sh', 'ci/namcap-allowlist.txt') }}
       - name: Restore Arch tool caches
         if: steps.restore.outputs.cache-hit != 'true'
         uses: actions/cache/restore@v6
         with:
           path: |
             /var/cache/pacman/pkg
-            /home/builder/.cargo/registry
-            /home/builder/.cargo/git
-            /home/builder/go/pkg/mod
-          key: arch-tools-${{ matrix.arch }}-${{ matrix.pkg }}-${{ hashFiles(format('arch/{0}/PKGBUILD', matrix.pkg), 'sources.env') }}
+            /var/cache/gems/cargo
+            /var/cache/gems/go
+          key: arch-tools-${{ matrix.arch }}-${{ matrix.pkg }}-${{ hashFiles(format('arch/{0}/PKGBUILD', matrix.pkg), 'ci/build-arch.sh', 'ci/namcap-check.sh', 'ci/namcap-allowlist.txt') }}
           restore-keys: arch-tools-${{ matrix.arch }}-${{ matrix.pkg }}-
       - name: Build Arch package
         if: steps.restore.outputs.cache-hit != 'true'
@@ -188,17 +182,16 @@ jobs:
         uses: actions/cache/save@v6
         with:
           path: arch-out
-          key: arch-pkg-${{ matrix.arch }}-${{ matrix.pkg }}-${{ hashFiles(format('arch/{0}/PKGBUILD', matrix.pkg), 'sources.env') }}
+          key: arch-pkg-${{ matrix.arch }}-${{ matrix.pkg }}-${{ hashFiles(format('arch/{0}/PKGBUILD', matrix.pkg), 'ci/build-arch.sh', 'ci/namcap-check.sh', 'ci/namcap-allowlist.txt') }}
       - name: Save Arch tool caches
         if: steps.restore.outputs.cache-hit != 'true' && github.ref == 'refs/heads/main'
         uses: actions/cache/save@v6
         with:
           path: |
             /var/cache/pacman/pkg
-            /home/builder/.cargo/registry
-            /home/builder/.cargo/git
-            /home/builder/go/pkg/mod
-          key: arch-tools-${{ matrix.arch }}-${{ matrix.pkg }}-${{ hashFiles(format('arch/{0}/PKGBUILD', matrix.pkg), 'sources.env') }}
+            /var/cache/gems/cargo
+            /var/cache/gems/go
+          key: arch-tools-${{ matrix.arch }}-${{ matrix.pkg }}-${{ hashFiles(format('arch/{0}/PKGBUILD', matrix.pkg), 'ci/build-arch.sh', 'ci/namcap-check.sh', 'ci/namcap-allowlist.txt') }}
       - uses: actions/upload-artifact@v7
         with:
           name: arch-${{ matrix.pkg }}-${{ matrix.arch }}
@@ -208,21 +201,20 @@ jobs:
   # fristad depends on fristad-keyring and fristad-settings built in `arch`,
   # so it runs as a separate x86_64-only job after those artifacts exist.
   arch-fristad:
-    if: github.event_name != 'pull_request' && (github.event_name != 'workflow_dispatch' || inputs.promote_arch == '') && !contains(fromJSON(needs.matrix.outputs.arch_pending), 'fristad')
+    if: ${{ !contains(fromJSON(needs.matrix.outputs.arch_pending), 'fristad') }}
     # Builds its own keyring/settings dependencies locally, so it need not wait
     # for the unrelated Gems arch matrix (including slow Rust/aarch64 builds).
     needs: [validate, matrix]
     runs-on: ubuntu-latest
-    container: archlinux:latest
+    container:
+      image: archlinux:latest
+      options: --privileged
     timeout-minutes: 180
     steps:
       - uses: actions/checkout@v7
-      - name: Install base build tools
+      - name: Install devtools (clean chroot builds)
         run: |
-          pacman -Syu --needed --noconfirm base-devel ca-certificates git sudo zstd
-          useradd -m -G wheel -s /bin/bash builder
-          printf '%s\n' '%wheel ALL=(ALL:ALL) NOPASSWD: ALL' > /etc/sudoers.d/wheel
-          chmod 440 /etc/sudoers.d/wheel
+          pacman -Syu --needed --noconfirm ca-certificates devtools git zstd
       - name: Download Fristad settings artifact
         continue-on-error: true
         uses: actions/download-artifact@v8
@@ -242,17 +234,16 @@ jobs:
         uses: actions/cache/restore@v6
         with:
           path: arch-out
-          key: arch-pkg-x86_64-fristad-${{ hashFiles('arch/fristad/PKGBUILD', 'sources.env') }}
+          key: arch-pkg-x86_64-fristad-${{ hashFiles('arch/fristad/PKGBUILD', 'ci/build-arch.sh', 'ci/namcap-check.sh', 'ci/namcap-allowlist.txt') }}
       - name: Restore Arch tool caches
         if: steps.restore.outputs.cache-hit != 'true'
         uses: actions/cache/restore@v6
         with:
           path: |
             /var/cache/pacman/pkg
-            /home/builder/.cargo/registry
-            /home/builder/.cargo/git
-            /home/builder/go/pkg/mod
-          key: arch-tools-x86_64-fristad-${{ hashFiles('arch/fristad/PKGBUILD', 'sources.env') }}
+            /var/cache/gems/cargo
+            /var/cache/gems/go
+          key: arch-tools-x86_64-fristad-${{ hashFiles('arch/fristad/PKGBUILD', 'ci/build-arch.sh', 'ci/namcap-check.sh', 'ci/namcap-allowlist.txt') }}
           restore-keys: arch-tools-x86_64-fristad-
       - name: Build Arch package
         if: steps.restore.outputs.cache-hit != 'true'
@@ -262,17 +253,16 @@ jobs:
         uses: actions/cache/save@v6
         with:
           path: arch-out
-          key: arch-pkg-x86_64-fristad-${{ hashFiles('arch/fristad/PKGBUILD', 'sources.env') }}
+          key: arch-pkg-x86_64-fristad-${{ hashFiles('arch/fristad/PKGBUILD', 'ci/build-arch.sh', 'ci/namcap-check.sh', 'ci/namcap-allowlist.txt') }}
       - name: Save Arch tool caches
         if: steps.restore.outputs.cache-hit != 'true' && github.ref == 'refs/heads/main'
         uses: actions/cache/save@v6
         with:
           path: |
             /var/cache/pacman/pkg
-            /home/builder/.cargo/registry
-            /home/builder/.cargo/git
-            /home/builder/go/pkg/mod
-          key: arch-tools-x86_64-fristad-${{ hashFiles('arch/fristad/PKGBUILD', 'sources.env') }}
+            /var/cache/gems/cargo
+            /var/cache/gems/go
+          key: arch-tools-x86_64-fristad-${{ hashFiles('arch/fristad/PKGBUILD', 'ci/build-arch.sh', 'ci/namcap-check.sh', 'ci/namcap-allowlist.txt') }}
       - uses: actions/upload-artifact@v7
         with:
           name: arch-fristad-x86_64
@@ -280,7 +270,6 @@ jobs:
           if-no-files-found: error
 
   package:
-    if: github.event_name != 'workflow_dispatch' || inputs.promote_arch == ''
     needs: [validate, matrix, backport]
     runs-on: ubuntu-latest
     timeout-minutes: 90
@@ -339,10 +328,17 @@ jobs:
           if-no-files-found: error
 
   publish:
-    if: (needs.arch-fristad.result == 'success' || needs.arch-fristad.result == 'skipped') && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.promote_arch == '')) && github.ref == 'refs/heads/main'
+    # Every Arch build (clean chroot + namcap gate) and every Debian build must
+    # succeed; a failure anywhere leaves both channels untouched.
+    if: needs.package.result == 'success' && needs.arch.result == 'success' && (needs.arch-fristad.result == 'success' || needs.arch-fristad.result == 'skipped') && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
     needs: [package, arch, arch-fristad]
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    # One writer at a time to the user-site artifact branch (shared with
+    # the promotion workflow); queued runs are not cancelled mid-push.
+    concurrency:
+      group: gems-publish
+      cancel-in-progress: false
     permissions:
       contents: read
       pages: write
@@ -443,67 +439,6 @@ jobs:
             exit 1
           fi
           bash ci/publish-user-site.sh public
-      - uses: actions/upload-pages-artifact@v5
-        with:
-          path: public
-      - name: Deploy to GitHub Pages
-        id: deploy
-        uses: actions/deploy-pages@v5
-
-  # Manual promotion: copies the exact tested artifacts from testing to stable
-  # (no rebuild), then regenerates and signs the stable databases.
-  # Trigger with workflow_dispatch and promote_arch=all or comma-separated names.
-  promote:
-    if: github.event_name == 'workflow_dispatch' && inputs.promote_arch != '' && github.ref == 'refs/heads/main'
-    needs: validate
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    permissions:
-      contents: read
-      pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
-    steps:
-      - uses: actions/checkout@v7
-      - name: Install repository tools
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y apt-utils zstd
-      - name: Fetch published artifacts
-        env:
-          USER_SITE_TOKEN: ${{ secrets.USER_SITE_TOKEN }}
-          USER_SITE_REPO: ${{ vars.USER_SITE_REPO }}
-          USER_SITE_BRANCH: ${{ vars.USER_SITE_BRANCH }}
-          USER_SITE_URL: ${{ vars.USER_SITE_URL }}
-        run: |
-          if [[ -z "${USER_SITE_TOKEN:-}" ]]; then
-            echo "USER_SITE_TOKEN is required to publish to the user site" >&2
-            exit 1
-          fi
-          repo="${USER_SITE_REPO:-HuntedRaven7/huntedraven7.github.io}"
-          branch="${USER_SITE_BRANCH:-gems-artifacts}"
-          remote="${USER_SITE_URL:-https://x-access-token:${USER_SITE_TOKEN}@github.com/${repo}.git}"
-          tmp="$(mktemp -d)"
-          git clone --quiet --depth 1 --branch "$branch" "$remote" "$tmp/site"
-          mkdir -p public
-          cp -a "$tmp/site"/. public/
-          rm -rf public/.git "$tmp"
-      - name: Promote testing artifacts into stable
-        env:
-          GEMS_GPG_KEY: ${{ secrets.GPG_KEY_DATA }}
-          GEMS_GPG_KEY_ID: ${{ vars.GPG_KEY_ID }}
-          GEMS_GPG_PASSPHRASE: ${{ secrets.GPG_KEY_PASSPHRASE }}
-          GEMS_PAGES_BASE_URL: ${{ vars.GEMS_PAGES_BASE_URL }}
-          PROMOTE_ARCH: ${{ inputs.promote_arch }}
-        run: bash ci/publish-arch.sh promote public "$PROMOTE_ARCH"
-      - name: Push artifacts to user site branch
-        env:
-          USER_SITE_TOKEN: ${{ secrets.USER_SITE_TOKEN }}
-          USER_SITE_REPO: ${{ vars.USER_SITE_REPO }}
-          USER_SITE_BRANCH: ${{ vars.USER_SITE_BRANCH }}
-        run: bash ci/publish-user-site.sh public
       - uses: actions/upload-pages-artifact@v5
         with:
           path: public
