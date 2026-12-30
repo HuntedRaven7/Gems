@@ -7,12 +7,12 @@
 # Contributor: Carmine Paolino <carmine@paolino.me>
 pkgname=voxtype
 pkgver=1.4.1 # renovate: datasource=github-releases depName=peteonrails/voxtype
-pkgrel=1
+pkgrel=2
 pkgdesc="Push-to-talk voice-to-text for Linux (optimized for Wayland, works on X11)"
 arch=('x86_64' 'aarch64')
 url="https://voxtype.io"
 license=('MIT')
-depends=('alsa-lib' 'bash' 'curl' 'glibc' 'libgcc' 'libstdc++')
+depends=('alsa-lib' 'bash' 'curl' 'glib2' 'glibc' 'graphene' 'gtk4' 'gtk4-layer-shell' 'libgcc' 'libstdc++' 'pango' 'vulkan-icd-loader')
 makedepends=(
     'cargo'
     'clang'
@@ -38,12 +38,8 @@ optdepends=(
     'libnotify: desktop notifications'
     'pipewire-alsa: ALSA compatibility for PipeWire'
     'pulseaudio-alsa: ALSA compatibility for PulseAudio'
-    'vulkan-icd-loader: GPU acceleration for Whisper and GGUF models, and native OSD rendering'
     'onnxruntime>=1.24.0: CPU inference for the ONNX engines'
-    'gtk4: GTK4 OSD frontend and meetings window'
-    'gtk4-layer-shell: GTK4 OSD frontend'
     'cairo: GTK4 OSD frontend'
-    'glib2: GTK4 OSD frontend'
     'wayland: native OSD frontend'
     'libxkbcommon: native OSD frontend'
     'libglvnd: OpenGL rendering for the native OSD frontend'
