@@ -119,17 +119,33 @@ chown -R 1000:1000 "${tool_cache}/cargo" "${tool_cache}/go"
 id builder >/dev/null 2>&1 || useradd -m -s /bin/bash builder
 chown -R builder: "${work}"
 
-chroot_args=(-c -r "$chroot" -U builder
+shopt -s nullglob
+chroot_args=(-r "$chroot" -U builder
   -d "${tool_cache}/cargo:${build_home}/.cargo"
   -d "${tool_cache}/go:${build_home}/go")
-shopt -s nullglob
-for dep in "${local_deps[@]}"; do
-  dep_pkgs=("$out"/"${dep}"-*.pkg.tar.zst)
-  ((${#dep_pkgs[@]})) || { echo "build-arch: missing local dependency ${dep} in ${out}" >&2; exit 1; }
-  for dep_pkg in "${dep_pkgs[@]}"; do
-    chroot_args+=(-I "$dep_pkg")
+copy="${chroot}/copy"
+rm -rf "$copy"
+if ((${#local_deps[@]})); then
+  # Fresh working copy with the locally built intra-repo dependencies
+  # preinstalled. They go in with --overwrite, as before the chroot move:
+  # fristad-settings currently replaces /etc files owned by filesystem and pam
+  # (nsswitch.conf, security/faillock.conf), which a plain install rejects.
+  cp -a --reflink=auto "${chroot}/root" "$copy"
+  dep_names=()
+  for dep in "${local_deps[@]}"; do
+    dep_pkgs=("$out"/"${dep}"-[0-9]*.pkg.tar.zst)
+    ((${#dep_pkgs[@]})) || { echo "build-arch: missing local dependency ${dep} in ${out}" >&2; exit 1; }
+    cp "${dep_pkgs[@]}" "${copy}/root/"
+    for dep_pkg in "${dep_pkgs[@]}"; do
+      dep_names+=("/root/${dep_pkg##*/}")
+    done
   done
-done
+  arch-nspawn -c "$pacman_cache" "$copy" pacman -U --noconfirm --overwrite '*' -- "${dep_names[@]}"
+  rm -f "${copy}"/root/*.pkg.tar.zst
+else
+  # Fresh working copy of the clean root for every build.
+  chroot_args+=(-c)
+fi
 
 # Upstream PGP checks are skipped (keyserver-dependent); sha256sums
 # verification stays on, and the checksum pins in each PKGBUILD are the trust
@@ -147,7 +163,6 @@ built=("${work}"/pkgs/*.pkg.tar.zst)
 # namcap gate. It runs inside the build chroot copy that makechrootpkg leaves
 # at ${chroot}/copy, so dependency analysis sees the package's real
 # dependencies. Split -debug packages are not published and are not checked.
-copy="${chroot}/copy"
 check_dir="${copy}/gems-namcap"
 rm -rf "$check_dir"
 mkdir -p "$check_dir"
