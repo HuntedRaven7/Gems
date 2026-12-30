@@ -26,7 +26,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: ShellCheck new CI scripts
-        run: shellcheck -x -S warning ci/build-arch.sh ci/namcap-check.sh ci/selftest.sh
+        run: shellcheck -x -S warning ci/build-arch.sh ci/namcap-check.sh ci/bump-fristad.sh ci/selftest.sh
       - name: Validate repository metadata
         run: bash ci/validate.sh
 
