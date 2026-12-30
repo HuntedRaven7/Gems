@@ -81,8 +81,20 @@ fi
 # the same mirrors and architecture apply to x86_64 and aarch64.
 mkdir -p "$pacman_cache" "${tool_cache}/cargo" "${tool_cache}/go"
 if [[ ! -d "${chroot}/root" ]]; then
+  # pacstrap copies the host keyring into the chroot, and keyring install
+  # hooks there need a local signing key. Some images (the aarch64 one) ship
+  # the keyring without one.
+  if [[ -z $(pacman-key --list-secret-keys 2>/dev/null) ]]; then
+    pacman-key --init
+    pacman-key --populate
+  fi
+  # Every architecture publishes zstd packages; the Arch Linux ARM default
+  # PKGEXT is .pkg.tar.xz.
+  makepkg_conf="${work}/makepkg.conf"
+  cp /etc/makepkg.conf "$makepkg_conf"
+  printf '%s\n' "PKGEXT='.pkg.tar.zst'" >> "$makepkg_conf"
   mkdir -p "$chroot"
-  mkarchroot -C /etc/pacman.conf -M /etc/makepkg.conf -c "$pacman_cache" "${chroot}/root" base-devel
+  mkarchroot -C /etc/pacman.conf -M "$makepkg_conf" -c "$pacman_cache" "${chroot}/root" base-devel
 fi
 chown -R 1000:1000 "${tool_cache}/cargo" "${tool_cache}/go"
 
