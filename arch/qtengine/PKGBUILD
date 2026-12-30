@@ -19,8 +19,8 @@ depends=(
   kconfigwidgets
   kconfigwidgets5
   kiconthemes5
-  libgcc
-  libstdc++
+  gcc-libs
+  glibc
   qt6-base
   qt5-base
 )

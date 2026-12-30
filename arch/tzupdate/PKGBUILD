@@ -12,6 +12,7 @@ url=https://github.com/cdown/tzupdate
 arch=('x86_64')
 options=(!lto)
 license=('MIT')
+depends=('gcc-libs' 'glibc')
 makedepends=('cargo')
 source=("$url/archive/refs/tags/$pkgver.tar.gz")
 sha256sums=('aebf678afd261852bd3ebf4689a9a7382c3e4e43a92864b77cbee2d26ec62e22')

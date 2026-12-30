@@ -9,7 +9,7 @@ GEMS_CACHE_SCHEMA=1
 # Debian/Ubuntu packages (each has packages/<name>/debian/).
 GEMS_PACKAGES=(bootc voxtype quickshell umbriel ly uupd bootupd geode mise lima homebrew brew-proxy)
 # Arch-only packages (each has arch/<name>/PKGBUILD, no Debian packaging).
-GEMS_ARCH_PACKAGES=(bootc brew-proxy bootupd geode homebrew lima uupd voxtype paru fristad-settings fristad-keyring chunkah fristad cliamp disktree-bin herdr localsend owe pi-coding-agent playwright-cli qtengine tzupdate ufw-docker heroic-games-launcher-bin vkbasalt lib32-vkbasalt xpadneo-dkms)
+GEMS_ARCH_PACKAGES=(bootc brew-proxy bootupd geode homebrew lima uupd voxtype paru fristad-settings fristad-keyring chunkah fristad cliamp disktree-bin owe pi-coding-agent playwright-cli qtengine tzupdate vkbasalt lib32-vkbasalt xpadneo-dkms)
 # Packages with unresolved checksum TODOs are kept out of the CI build matrix;
 # empty now that the Fristad v0.1.0 tag tarball checksum is verified.
 GEMS_ARCH_PENDING_CHECKSUMS=()
@@ -42,15 +42,11 @@ declare -A GEMS_REPOS=(
   [fristad-keyring]=HuntedRaven7/Fristad
   [cliamp]=bjarneo/cliamp
   [disktree-bin]=tobi/disktree
-  [herdr]=herdrdev/herdr
-  [localsend]=localsend/localsend
   [owe]=omacom/owe
   [pi-coding-agent]=earendil-works/pi
   [playwright-cli]=@playwright/cli
   [qtengine]=kossLAN/qtengine
   [tzupdate]=cdown/tzupdate
-  [ufw-docker]=chaifeng/ufw-docker
-  [heroic-games-launcher-bin]=Heroic-Games-Launcher/HeroicGamesLauncher
   [vkbasalt]=DadSchoorse/vkBasalt
   [lib32-vkbasalt]=DadSchoorse/vkBasalt
   [xpadneo-dkms]=atar-axis/xpadneo
@@ -74,14 +70,11 @@ declare -A GEMS_ARCH_PKG_ARCHES=(
   [fristad-settings]=x86_64
   [fristad-keyring]=x86_64
   # Fristad AUR set (Gems#37 P1): x86_64/any where upstream or a makedepend
-  # (localsend's fvm) is x86_64-only; the rest build for both arches.
-  [localsend]=x86_64
+  # is x86_64-only; the rest build for both arches.
   [tzupdate]=x86_64
-  [heroic-games-launcher-bin]=x86_64
   [vkbasalt]=x86_64
   [lib32-vkbasalt]=x86_64
   [playwright-cli]=any
-  [ufw-docker]=any
   [xpadneo-dkms]=any
 )
 

@@ -35,15 +35,11 @@ Arch-only packages (no Debian packaging; see [`arch/README.md`](arch/README.md))
 | `fristad` | <https://github.com/HuntedRaven7/Fristad> | Core CLI, shell, themes and defaults pinned to `FRISTAD_VERSION`; `x86_64` |
 | `cliamp` | https://aur.archlinux.org/packages/cliamp | Fristad AUR set (Gems#37 P1), adapted from AUR; `testing` first |
 | `disktree-bin` | https://aur.archlinux.org/packages/disktree-bin | Fristad AUR set (Gems#37 P1), adapted from AUR; `testing` first |
-| `herdr` | https://aur.archlinux.org/packages/herdr | Fristad AUR set (Gems#37 P1), adapted from AUR; `testing` first |
-| `localsend` | https://aur.archlinux.org/packages/localsend | Fristad AUR set (Gems#37 P1), adapted from AUR; `testing` first |
 | `owe` | https://aur.archlinux.org/packages/owe | Fristad AUR set (Gems#37 P1), adapted from AUR; `testing` first |
 | `pi-coding-agent` | https://aur.archlinux.org/packages/pi-coding-agent | Fristad AUR set (Gems#37 P1), adapted from AUR; `testing` first |
 | `playwright-cli` | https://aur.archlinux.org/packages/playwright-cli | Fristad AUR set (Gems#37 P1), adapted from AUR; `testing` first |
 | `qtengine` | https://aur.archlinux.org/packages/qtengine | Fristad AUR set (Gems#37 P1), adapted from AUR; `testing` first |
 | `tzupdate` | https://aur.archlinux.org/packages/tzupdate | Fristad AUR set (Gems#37 P1), adapted from AUR; `testing` first |
-| `ufw-docker` | https://aur.archlinux.org/packages/ufw-docker | Fristad AUR set (Gems#37 P1), adapted from AUR; `testing` first |
-| `heroic-games-launcher-bin` | https://aur.archlinux.org/packages/heroic-games-launcher-bin | Fristad AUR set (Gems#37 P1), adapted from AUR; `testing` first |
 | `vkbasalt` | https://aur.archlinux.org/packages/vkbasalt | Fristad AUR set (Gems#37 P1), adapted from AUR; `testing` first |
 | `lib32-vkbasalt` | https://aur.archlinux.org/packages/lib32-vkbasalt | Fristad AUR set (Gems#37 P1), adapted from AUR; `testing` first |
 | `xpadneo-dkms` | https://aur.archlinux.org/packages/xpadneo-dkms | Fristad AUR set (Gems#37 P1), adapted from AUR; `testing` first |

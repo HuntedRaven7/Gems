@@ -38,15 +38,11 @@ Fristad base/gaming AUR set (Gems#37 P1), adapted from the AUR recipes at the pi
 | --- | --- | --- | --- |
 | `cliamp` | `v3.1.0` | AUR `cliamp` adapted; upstream bjarneo/cliamp | Go; x86_64/aarch64 |
 | `disktree-bin` | `v0.11.0` | AUR `disktree-bin` adapted; upstream tobi/disktree | prebuilt release binary; x86_64/aarch64 |
-| `herdr` | `v0.9.5` | AUR `herdr` adapted; upstream herdrdev/herdr | Rust+zig; vendors pinned zig 0.16.0 (Arch zig is 0.17, zig0.16 is AUR-only); x86_64/aarch64 |
-| `localsend` | `v1.19.1` | AUR `localsend` adapted; upstream localsend/localsend | Flutter/fvm; x86_64 only (fvm is x86_64-only in extra) |
 | `owe` | `v0.2.10` | AUR `owe` adapted; upstream omacom/owe | meson+cmake QML plugin; x86_64/aarch64. Note: #25 dropped oma apps, #37 P1 explicitly re-includes owe |
 | `pi-coding-agent` | `v1.12.0` | AUR `pi-coding-agent` adapted; upstream earendil-works/pi | npm workspace build; x86_64/aarch64 |
 | `playwright-cli` | `0.1.27` | AUR `playwright-cli` adapted; upstream @playwright/cli (npm) | npm tarball; any |
 | `qtengine` | `0.2.4` | AUR `qtengine` adapted; upstream kossLAN/qtengine | cmake Qt5+Qt6 platform theme; x86_64/aarch64. Note: #25 said no patched qtengine; this is the unpatched upstream recipe per #37 P1 |
 | `tzupdate` | `3.1.0` | AUR `tzupdate` adapted; upstream cdown/tzupdate | Rust; x86_64 (AUR arch list) |
-| `ufw-docker` | `251123` | AUR `ufw-docker` adapted; upstream chaifeng/ufw-docker | shell script; any; sha256 recomputed, SPDX license fixed |
-| `heroic-games-launcher-bin` | `v2.22.4` | AUR `heroic-games-launcher-bin` adapted; upstream Heroic-Games-Launcher/HeroicGamesLauncher | prebuilt Electron .pacman payload; x86_64 |
 | `vkbasalt` | `v0.3.2.10` | AUR `vkbasalt` adapted; upstream DadSchoorse/vkBasalt | meson Vulkan layer; x86_64 |
 | `lib32-vkbasalt` | `v0.3.2.10` | AUR `lib32-vkbasalt` adapted; upstream DadSchoorse/vkBasalt | 32-bit build; depends on intra-repo vkbasalt, CI builds it locally first; x86_64 |
 | `xpadneo-dkms` | `v0.10.6` | AUR `xpadneo-dkms` adapted; upstream atar-axis/xpadneo | DKMS source package; any; sha256 recomputed |
@@ -127,10 +123,18 @@ Packages the Arch bootc image build (Fristad#60) takes from Gems rather than bui
 
 Upstream release tarballs of these projects carry no detached signatures that makepkg could check, so the `sha256sums` pin plus Renovate review is the source trust anchor and `--skippgpcheck` stays on in CI.
 
+## Not built: decided elsewhere (Edward, 2026-12-30)
+
+- `localsend`: Flatpak preinstall, not a Gems package.
+- `heroic-games-launcher-bin`: Flatpak preinstall in the gaming image.
+- `ufw-docker`: dropped; Fristad uses nftables instead of ufw/docker iptables fixups.
+- `herdr`: Homebrew preinstall, not a Gems package.
+- `fristad-screensaver`: wanted (Omarchy-style screensaver) but Fristad-side, not a Gems recipe.
+
 ## Not built: Gems#37 P2 (Edward decision needed)
 
 `asdcontrol`, `fantasi`, `flowtunes`, `fristad-hyprland-titlebars`,
-`fristad-local-ai`, `fristad-screensaver`, `hyprland-preview-share-picker`,
+`fristad-local-ai`, `hyprland-preview-share-picker`,
 `superwhisper-bin` are intentionally **not** packaged here. Several conflict
 with earlier drop decisions (dropped oma apps / cut agent layer, no patched
 Hyprland plugins; see Gems#25), and `superwhisper-bin` needs a redistribution

@@ -65,6 +65,11 @@ while IFS= read -r line; do
     ((allowed += 1))
   else
     echo "namcap: $line" >&2
+    # Surface findings as GitHub annotations so they are readable without
+    # downloading job logs (which need sign-in).
+    if [[ ${GITHUB_ACTIONS:-} == "true" ]]; then
+      echo "::error title=namcap ${pkg}::${line//%/%25}"
+    fi
     ((blocked += 1))
   fi
 done < "$findings_file"
