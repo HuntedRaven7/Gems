@@ -52,4 +52,5 @@ package() {
     "${pkgdir}/"
   tar --zstd -cf "${pkgdir}/usr/share/${pkgname}.tar.zst" \
     "home/linuxbrew/.linuxbrew"
+  install -Dm644 "${pkgname}/LICENSE.txt" "${pkgdir}/usr/share/licenses/${pkgname}/LICENSE"
 }
