@@ -79,29 +79,31 @@ Two signed Arch channels are published from CI:
 
 `https://edward.tarxz.zip/gems/arch` (and `/gems/arch/aarch64`) stays as an alias to `stable` for backwards compatibility. Each channel has its own signed `gems.db.tar.gz` plus `gems.db.sig`, so switching channels changes only the `[gems]` `Server` line.
 
-Promotion is a manual `workflow_dispatch` on `main` with `promote_arch` set to `all` or a comma-separated list of package names (for example `fristad,fristad-settings,fristad-keyring,paru`). `ci/publish-arch.sh promote` copies the **exact tested** `.pkg.tar.zst` artifacts and their detached signatures from `testing` to `stable` without rebuilding, regenerates and signs the `stable` databases with `GEMS_GPG_KEY`, and refreshes the `/gems/arch` alias. Normal pushes to `main` seed both channels from the previously published artifacts and overlay fresh builds, so promoted packages stay in `stable` until a newer build replaces them.
+Promotion is the manual [`Promote Arch packages`](../.github/workflows/promote.yml) workflow (`workflow_dispatch` on `main`). Inputs: `packages` (comma-separated names, or `all`; default is the three Fristad core packages) and `expect_version` (CalVer every promoted `fristad*` package must carry; empty skips the check). `ci/publish-arch.sh promote` first verifies the signature on the testing databases, then copies the **exact tested** `.pkg.tar.zst` artifacts and their detached signatures from `testing` to `stable` without rebuilding, regenerates and signs the `stable` databases with the existing `GPG_KEY_DATA` secret, and refreshes the `/gems/arch` alias. It uses only the secrets and variables the publish job already uses. The workflow shares the `gems-publish` concurrency group with the publish job so only one of them writes the user-site artifact branch at a time. Normal pushes to `main` seed both channels from the previously published artifacts and overlay fresh builds, so promoted packages stay in `stable` until a newer build replaces them. Fristad core packages are not in `GEMS_ARCH_STABLE_PACKAGES`; a push to `main` only updates `testing` for them.
 
-## Using the Arch repository
+## Build gates
 
-```sh
-curl -fsSL https://edward.tarxz.zip/gems/repo.gpg.asc -o /tmp/gems-key.asc
-sudo pacman-key --add /tmp/gems-key.asc
-sudo pacman-key --lsign-key 652ACCB51DC2BF37158B7E350ECBDB17AEE9F8E7
-# Add to /etc/pacman.conf:
-# [gems]
-# SigLevel = Required DatabaseOptional
-# Server = https://edward.tarxz.zip/gems/arch/stable       # x86_64
-# Server = https://edward.tarxz.zip/gems/arch/stable/aarch64  # aarch64
-sudo pacman -Sy
-```
+Every PKGBUILD builds in a clean `devtools` chroot (`ci/build-arch.sh`), then `namcap -m` runs on the PKGBUILD and the built package inside that chroot (`ci/namcap-check.sh`). Errors and warnings both fail the job unless they match [`ci/namcap-allowlist.txt`](../ci/namcap-allowlist.txt); informational findings and split `-debug` packages are ignored. Add an allowlist entry only for a false positive or an upstream-controlled finding, with the reason in a comment above it. A failed build or namcap gate fails the `arch` job, which blocks the `publish` job for both channels. Built packages are cached per PKGBUILD together with the hashes of the build and namcap files, so changing the gate rebuilds everything once and a pin bump rebuilds only that package. The pacman cache and the cargo and Go module caches are restored per package as well. `ci/selftest.sh` (run by `ci/validate.sh`) covers the allowlist matching and the version bump logic offline.
 
-Use `/gems/arch/testing` (or `/gems/arch/testing/aarch64`) to opt into the testing channel; `/gems/arch` remains an alias to `stable`. The database signature is `gems.db.sig`; package `.SRCINFO` files are published in `https://edward.tarxz.zip/gems/arch/srcinfo/`.
+## Releasing Fristad (CalVer)
 
-## Building a package
+Fristad core packages share one version: `YYYY.MM` for the monthly stable release and `YYYY.MM.N` (N from 1) for a security fast-lane release in the same month. The Fristad tag is `vYYYY.MM[.N]` and must exist first.
 
-```sh
-cd arch/<pkgname>
-makepkg -si
-```
+1. Tag the release in `HuntedRaven7/Fristad`.
+2. `bash ci/bump-fristad.sh` (monthly; `--fast-lane` for a security release; or pass an explicit `VERSION`). It sets `FRISTAD_VERSION` in `sources.env`, `pkgver` and `pkgrel=1` in the three PKGBUILDs, and the real sha256 of the tag tarball. It never commits.
+3. Review the diff and merge the PR. `main` builds the packages and publishes them to `testing`.
+4. Once the VM acceptance test passes against `testing`, run `Promote Arch packages` with `expect_version` set to the new version.
 
-Use `makepkg -s` to only resolve dependencies and build, or `makepkg --printsrcinfo > .SRCINFO` to generate AUR metadata.
+`pacman -Q fristad` reports the CalVer version (`pacman -Q` shows `2027.01-1`). The pre-CalVer `v0.1.1` pin is accepted by `ci/validate.sh` until the first CalVer tag exists.
+
+## Bootc image toolchain
+
+Packages the Arch bootc image build (Fristad#60) takes from Gems rather than building from source or the AUR:
+
+| Package | Source | Notes |
+| --- | --- | --- |
+| `bootc`, `bootupd`, `uupd` | Gems (`arch/`), pinned in `sources.env` and bumped by Renovate | Release or tag sources are verified by pinned `sha256sums`. `bootc` and `bootupd` publish to `stable`; their pacman database is signed. |
+| `chunkah` | Gems (`arch/chunkah`), pinned and Renovate-managed | Not in Arch `extra` or the AUR; lands in `testing` first. |
+| `cosign` | Arch `extra` | Used directly from Arch's signed repositories. |
+
+Upstream release tarballs of these projects carry no detached signatures that makepkg could check, so the `sha256sums` pin plus Renovate review is the source trust anchor and `--skippgpcheck` stays on in CI.
