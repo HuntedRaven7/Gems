@@ -14,15 +14,13 @@ url="https://voxtype.io"
 license=('MIT')
 # Gems policy (see git history): GTK4/Vulkan frontends are hard deps so a
 # Fristad install gets the OSD/meetings windows without optdepend hunting.
-depends=('alsa-lib' 'bash' 'cairo' 'curl' 'glib2' 'glibc' 'graphene' 'gtk4' 'gtk4-layer-shell' 'hicolor-icon-theme' 'libgcc' 'libstdc++' 'pango' 'vulkan-icd-loader')
+depends=('alsa-lib' 'bash' 'cairo' 'curl' 'glib2' 'glibc' 'graphene' 'gtk4' 'gtk4-layer-shell' 'hicolor-icon-theme' 'libgcc' 'pango' 'vulkan-icd-loader')
 makedepends=(
     'cargo'
     'clang'
     'cmake'
     'git'
     'pkgconf'
-    'gtk4'
-    'gtk4-layer-shell'
     'wayland'
     'libxkbcommon'
 )
@@ -36,11 +34,6 @@ optdepends=(
     'libnotify: desktop notifications'
     'pipewire-alsa: ALSA compatibility for PipeWire'
     'pulseaudio-alsa: ALSA compatibility for PulseAudio'
-    'vulkan-icd-loader: GPU acceleration via Vulkan (auto-detected at runtime) and native OSD rendering'
-    'gtk4: GTK4 OSD frontend and meetings window'
-    'gtk4-layer-shell: GTK4 OSD frontend'
-    'cairo: GTK4 OSD frontend'
-    'glib2: GTK4 OSD frontend'
     'wayland: native OSD frontend'
     'libxkbcommon: native OSD frontend'
     'libglvnd: OpenGL rendering for the native OSD frontend'

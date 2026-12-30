@@ -123,6 +123,9 @@ bootc dependency-implicitly-satisfied pcre2
 voxtype qml-module-no-package-associated
 # voxtype runs the curl CLI to download speech models; it does not link libcurl.
 voxtype dependency-not-needed curl
+# voxtype 2.0 dlopens libvulkan.so.1 for GPU acceleration (voxasr); the
+# loader is a hard dep so GPU accel works out of the box, but nothing links it.
+voxtype dependency-not-needed vulkan-icd-loader
 
 # fristad is a distribution tree under /usr/share/fristad: its scripts import
 # in-tree modules (collectors, qs.*) and optional system ones (gi, fontTools)
