@@ -97,6 +97,22 @@ fi
 # reused; every build runs in a fresh copy of it (makechrootpkg -c), so nothing
 # leaks between packages. The host's pacman.conf and makepkg.conf are reused so
 # the same mirrors and architecture apply to x86_64 and aarch64.
+#
+# Exception: on x86_64 the [multilib] repository is force-enabled. The
+# archlinux container image ships it commented out, so lib32-* dependencies
+# (lib32-vkbasalt) fail --syncdeps with target-not-found even though the
+# packages exist in multilib. aarch64 has no multilib repo; leave it alone.
+pacman_conf="${work}/pacman.conf"
+cp /etc/pacman.conf "$pacman_conf"
+if [[ $(uname -m) == x86_64 ]] && ! grep -Eq '^\[multilib\]' "$pacman_conf"; then
+  # Uncomment the stock commented-out section if present, else append one.
+  sed -i -e 's/^#\[multilib\]/[multilib]/' "$pacman_conf"
+  if grep -Eq '^\[multilib\]' "$pacman_conf"; then
+    sed -i -e '/^\[multilib\]/{n;s|^#\(Include = /etc/pacman.d/mirrorlist\)|\1|}' "$pacman_conf"
+  else
+    printf '\n[multilib]\nInclude = /etc/pacman.d/mirrorlist\n' >> "$pacman_conf"
+  fi
+fi
 mkdir -p "$pacman_cache" "${tool_cache}/cargo" "${tool_cache}/go"
 if [[ ! -d "${chroot}/root" ]]; then
   # pacstrap copies the host keyring into the chroot, and keyring install
@@ -112,8 +128,11 @@ if [[ ! -d "${chroot}/root" ]]; then
   cp /etc/makepkg.conf "$makepkg_conf"
   printf '%s\n' "PKGEXT='.pkg.tar.zst'" >> "$makepkg_conf"
   mkdir -p "$chroot"
-  mkarchroot -C /etc/pacman.conf -M "$makepkg_conf" -c "$pacman_cache" "${chroot}/root" base-devel
+  mkarchroot -C "$pacman_conf" -M "$makepkg_conf" -c "$pacman_cache" "${chroot}/root" base-devel
 fi
+# A reused root chroot may predate the multilib fix; syncdeps runs pacman
+# inside the copy with the copy's /etc/pacman.conf, so keep root's current.
+cp "$pacman_conf" "${chroot}/root/etc/pacman.conf"
 chown -R 1000:1000 "${tool_cache}/cargo" "${tool_cache}/go"
 
 # makechrootpkg runs as root here (no sudo), so it needs a named unprivileged
@@ -145,7 +164,7 @@ if ((${#local_deps[@]})); then
       dep_names+=("/root/${dep_pkg##*/}")
     done
   done
-  arch-nspawn -c "$pacman_cache" "$copy" pacman -U --noconfirm --overwrite '*' -- "${dep_names[@]}"
+  arch-nspawn -C "$pacman_conf" -c "$pacman_cache" "$copy" pacman -U --noconfirm --overwrite '*' -- "${dep_names[@]}"
   rm -f "${copy}"/root/*.pkg.tar.zst
 else
   # Fresh working copy of the clean root for every build.
@@ -155,12 +174,25 @@ fi
 # Upstream PGP checks are skipped (keyserver-dependent); sha256sums
 # verification stays on, and the checksum pins in each PKGBUILD are the trust
 # anchor. Tests are skipped as before.
-(
+if ! (
   cd "${work}/src"
   PKGDEST="${work}/pkgs" LOGDEST="${work}/logs" \
     makechrootpkg "${chroot_args[@]}" -- \
     --syncdeps --noconfirm --noprogressbar --log --skippgpcheck --nocheck
-)
+); then
+  # Job logs need sign-in; surface the tail as annotations (same rationale
+  # as namcap-check.sh) so a failure is diagnosable from the check page.
+  if [[ ${GITHUB_ACTIONS:-} == "true" ]]; then
+    for log in "${work}"/logs/*.log; do
+      [[ -f $log ]] || continue
+      while IFS= read -r line; do
+        echo "::error title=build-arch ${pkg}::${line//%/%25}"
+      done < <(tail -n 30 "$log")
+    done
+  fi
+  echo "build-arch: ${pkg} build failed" >&2
+  exit 1
+fi
 
 built=("${work}"/pkgs/*.pkg.tar.zst)
 ((${#built[@]})) || { echo "build-arch: ${pkg} produced no packages" >&2; exit 1; }
@@ -179,7 +211,7 @@ done
 # status is a real failure (install error, crash, unreadable package) and
 # must fail the gate instead of leaving an empty/partial findings file that
 # namcap-check.sh would wave through.
-arch-nspawn -C /etc/pacman.conf -M /etc/makepkg.conf -c "$pacman_cache" "$copy" \
+arch-nspawn -C "$pacman_conf" -M /etc/makepkg.conf -c "$pacman_cache" "$copy" \
   bash -c 'pacman -Syu --noconfirm --needed namcap >/dev/null && cd /gems-namcap && namcap -m PKGBUILD *.pkg.tar.zst > findings.txt 2>&1'
 bash "${root}/ci/namcap-check.sh" "${check_dir}/findings.txt"
 
