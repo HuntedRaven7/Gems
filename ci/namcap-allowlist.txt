@@ -108,6 +108,22 @@ bootc file-in-non-standard-dir usr/libexec
 bootc dangling-symlink usr/lib/bootc/storage
 bootc dangling-symlink usr/share/doc/bootc/baseimage/base/ostree
 
+# bootc runs skopeo as a subprocess. Its PKGBUILD (from hecknt/arch-bootc-pkgs)
+# still targets openssl-3, but the build links Arch's default openssl and pcre2,
+# which other dependencies pull in.
+# TODO: switch depends from openssl-3 to openssl (and drop the openssl-3
+# PKG_CONFIG_PATH) with a pkgrel bump, then drop the three openssl/pcre2 lines.
+bootc dependency-not-needed skopeo
+bootc dependency-not-needed openssl-3
+bootc dependency-implicitly-satisfied openssl
+bootc dependency-implicitly-satisfied pcre2
+
+# voxtype ships optional Quickshell/Omarchy QML front-ends; their modules come
+# from quickshell and the shell at runtime. hicolor-icon-theme arrives through
+# its GTK dependencies.
+voxtype qml-module-no-package-associated
+voxtype dependency-implicitly-satisfied-optional hicolor-icon-theme
+
 # fristad is a distribution tree under /usr/share/fristad: its scripts import
 # in-tree modules (collectors, qs.*) and optional system ones (gi, fontTools)
 # that namcap cannot map, its initcpio hooks run under busybox ash, and its
