@@ -13,6 +13,8 @@
 # The dynamic loader is listed by namcap as an unused shared-object dependency
 # of every ELF binary; it is not a package dependency.
 * unused-sodepend ld-linux
+# Go binaries link libresolv through the net package resolver.
+* unused-sodepend libresolv.so
 
 # namcap wants libgcc/glibc named through the package that owns them; Arch
 # packaging convention is to list gcc-libs and glibc explicitly.
@@ -20,10 +22,14 @@
 * dependency-implicitly-satisfied glibc
 * dependency-not-needed gcc-libs
 
-# Go and Rust release binaries from upstream Makefiles; hardening flags are an
+# Go release binaries from upstream Makefiles; hardening flags are an
 # upstream build setting, not something this recipe controls.
 uupd elffile-nopie
 uupd elffile-without-relro
+lima elffile-without-relro
+
+# lima is x86_64-only and names its guest agent and QEMU backend by host type.
+lima specific-host-type-used x86_64
 
 # uupd shells out to systemd and libnotify at runtime (no linked library).
 uupd dependency-not-needed libnotify
@@ -40,6 +46,17 @@ bootupd library-no-package-associated bash
 # TODO: bootupd links libssl/libcrypto but does not list openssl in depends.
 # Fix in the recipe with a pkgrel bump, then drop this entry.
 bootupd dependency-implicitly-satisfied openssl
+
+# geode is a Python TUI that runs these tools as subprocesses, and its console
+# script imports its own module.
+geode dependency-not-needed coreutils
+geode dependency-not-needed cryptsetup
+geode dependency-not-needed openssl
+geode dependency-not-needed podman
+geode dependency-not-needed skopeo
+geode dependency-not-needed sudo
+geode dependency-not-needed util-linux
+geode python-module-no-package-associated geode.cli.main
 
 # fristad-keyring only installs the keyring files and calls pacman-key from its
 # install script.
