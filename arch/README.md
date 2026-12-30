@@ -27,6 +27,7 @@ Version pins come from [`sources.env`](../sources.env); `pkgver` is the pin with
 | `homebrew` | `v7.0.22` + `UBLUE_BREW_REF` | [`Lumaeris/homebrew-arch`](https://github.com/Lumaeris/homebrew-arch) (`pkgs/homebrew/PKGBUILD`) by Jill Fiore, adapted to pinned release tarballs plus a pinned `Homebrew/install` commit matching `install.patch` | Verified SHA256 |
 | `brew-proxy` | `v0.4.0` | [`Lumaeris/homebrew-arch`](https://github.com/Lumaeris/homebrew-arch) (`pkgs/brew-proxy/PKGBUILD`) by SmuJayB and Jill Fiore (exact version match) | Verified SHA256 |
 | `paru` | `v2.2.1` | AUR [`paru`](https://aur.archlinux.org/packages/paru) by Morgan (exact version match, arch-only) | Verified SHA256 |
+| `chunkah` | `v0.7.1` | New recipe using the upstream release tarball (`cargo build --frozen`); Arch `extra` and the AUR have no `chunkah` package | Verified SHA256 (upstream publishes no detached signature) |
 | `fristad-keyring` | `FRISTAD_VERSION=v0.1.1` | Gems signing key `652ACCB51DC2BF37158B7E350ECBDB17AEE9F8E7` plus Fristad tag LICENSE | Verified SHA256 (tag tarball and published `repo.gpg.asc`) |
 | `fristad-settings` | `FRISTAD_VERSION=v0.1.1` | Fristad `etc/` and `install/` data from the v0.1.1 tag | Verified SHA256 |
 | `fristad` | `FRISTAD_VERSION=v0.1.1` | Fristad core CLI, shell, themes and defaults from the v0.1.1 tag | Verified SHA256 |
@@ -44,6 +45,7 @@ Original AUR, `hecknt/arch-bootc-pkgs`, and `Lumaeris/homebrew-arch` maintainer 
 | `lima` | `x86_64` | Upstream AUR PKGBUILD declares `x86_64` only. |
 | `homebrew`, `brew-proxy` | `x86_64` | Upstream `Lumaeris/homebrew-arch` PKGBUILDs declare `x86_64` only; the pinned Universal Blue Homebrew tree is x86_64-focused. |
 | `paru` | `x86_64`, `aarch64` | Adapted from the AUR PKGBUILD, which supports both architectures. |
+| `chunkah` | `x86_64`, `aarch64` | Pure Rust, no architecture-specific code. |
 | `fristad`, `fristad-settings`, `fristad-keyring` | `x86_64` | Fristad v1 is x86_64-only; existing aarch64 Gems packages remain unchanged. |
 
 Both architectures are built natively in CI (`ubuntu-latest` with `archlinux:latest` for `x86_64`, `ubuntu-24.04-arm` with `ghcr.io/pkgforge-dev/archlinux:aarch64` for `aarch64`) and published per channel as two signed databases, since a single pacman DB can only list one entry per package name: `Server = https://edward.tarxz.zip/gems/arch/stable` for `x86_64` and `Server = https://edward.tarxz.zip/gems/arch/stable/aarch64` for `aarch64` (both include `any` packages). The legacy root `https://edward.tarxz.zip/gems/arch` (and `/gems/arch/aarch64`) is kept as an alias to `stable` for backwards compatibility.
@@ -55,6 +57,7 @@ Both architectures are built natively in CI (`ubuntu-latest` with `archlinux:lat
 | `ly` | `extra/ly` (`1.4.1-1`) | Gems pins `v1.5.1`, but Arch's official package is preferred; `ly-git` on AUR is older (`1.4.0.r6`). |
 | `quickshell` | `extra/quickshell` (`0.3.2-1`) | Exact match for Gems' `v0.3.2`. |
 | `umbriel` | `extra/umbriel` (`1.1.0-2`) | Exact match for Gems' `v1.1.0`; `extra` also ships `xdg-desktop-portal-umbriel` (`1.1.0-1`). |
+| `cosign` | `extra/cosign` (`3.1.3-1`) | Image signing for bootc builds uses Arch's package directly; no Gems recipe needed. |
 | `mise` | `extra/mise` (`2026.12.15-1`) | Exact match for PR #14's `v2026.12.15`; AUR has `mise-bin`/`mise-musl-bin`/`mise-git` variants. |
 
 ## Caveats
