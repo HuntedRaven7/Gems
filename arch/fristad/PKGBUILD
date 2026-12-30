@@ -4,7 +4,7 @@
 
 pkgname=fristad
 pkgver=0.1.1 # renovate: datasource=github-tags depName=HuntedRaven7/Fristad
-pkgrel=1
+pkgrel=2
 pkgdesc='Fristad core distribution: CLI, Quickshell desktop, themes and defaults'
 arch=('x86_64')
 url='https://github.com/HuntedRaven7/Fristad'
@@ -15,6 +15,7 @@ depends=(
   'fristad-keyring'
   'fristad-settings'
   'hyprland'
+  'python'
   'quickshell'
 )
 optdepends=('paru: AUR helper')
