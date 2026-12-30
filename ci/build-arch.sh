@@ -53,6 +53,13 @@ if grep -Eq 'TODO-compute' "${work}/src/PKGBUILD"; then
   exit 1
 fi
 
+# systemd-nspawn reads the host machine ID, which container images leave
+# missing or empty.
+if ! grep -Eqx '[0-9a-f]{32}' /etc/machine-id 2>/dev/null; then
+  { tr -d '-' < /proc/sys/kernel/random/uuid > /etc/machine-id; } 2>/dev/null \
+    || { umount /etc/machine-id 2>/dev/null; tr -d '-' < /proc/sys/kernel/random/uuid > /etc/machine-id; }
+fi
+
 # Clean root chroot with base-devel only. It is created once per job and
 # reused; every build runs in a fresh copy of it (makechrootpkg -c), so nothing
 # leaks between packages. The host's pacman.conf and makepkg.conf are reused so
