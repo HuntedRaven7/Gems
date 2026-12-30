@@ -60,8 +60,9 @@ if ! grep -Eqx '[0-9a-f]{32}' /etc/machine-id 2>/dev/null; then
     || { umount /etc/machine-id 2>/dev/null; tr -d '-' < /proc/sys/kernel/random/uuid > /etc/machine-id; }
 fi
 
-# arch-nspawn asks systemd-nspawn for a --slice, which needs a systemd manager
-# on the system bus. A container has none, so wrap systemd-nspawn to drop it.
+# arch-nspawn makes systemd-nspawn allocate a transient scope in a --slice,
+# which needs a systemd manager on the system bus. A container has none, so
+# wrap systemd-nspawn to drop --slice and keep the current unit instead.
 if [[ ! -x /usr/local/bin/systemd-nspawn ]]; then
   cat > /usr/local/bin/systemd-nspawn <<'SHIM'
 #!/bin/bash
@@ -69,7 +70,7 @@ args=()
 for arg in "$@"; do
   [[ $arg == --slice=* ]] || args+=("$arg")
 done
-exec /usr/bin/systemd-nspawn "${args[@]}"
+exec /usr/bin/systemd-nspawn --keep-unit "${args[@]}"
 SHIM
   chmod 755 /usr/local/bin/systemd-nspawn
 fi
