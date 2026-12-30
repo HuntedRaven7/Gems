@@ -79,6 +79,18 @@ homebrew dependency-not-needed zstd
 # paru runs git as a subprocess for AUR clones.
 paru dependency-not-needed git
 
+# fristad-settings is architecture-independent data marked x86_64 because
+# Fristad v1 is x86_64-only, and depends on the keyrings so pacman trusts the
+# Gems repository before it is used.
+fristad-settings no-elffiles-not-any-package
+fristad-settings dependency-not-needed archlinux-keyring
+fristad-settings dependency-not-needed fristad-keyring
+# TODO(Fristad): fristad-settings installs its systemd units and drop-ins under
+# /etc/systemd/system (copied verbatim from the Fristad etc/ tree). Packaged
+# units belong in /usr/lib/systemd/system, leaving /etc to the admin. Move them
+# in Fristad, then drop this entry.
+fristad-settings systemd-location etc/systemd/system/
+
 # fristad-keyring only installs the keyring files and calls pacman-key from its
 # install script.
 fristad-keyring no-elffiles-not-any-package
