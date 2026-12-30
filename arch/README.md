@@ -32,6 +32,25 @@ Version pins come from [`sources.env`](../sources.env); `pkgver` is the pin with
 | `fristad-settings` | `FRISTAD_VERSION=v0.1.1` | Fristad `etc/` and `install/` data from the v0.1.1 tag | Verified SHA256 |
 | `fristad` | `FRISTAD_VERSION=v0.1.1` | Fristad core CLI, shell, themes and defaults from the v0.1.1 tag | Verified SHA256 |
 
+Fristad base/gaming AUR set (Gems#37 P1), adapted from the AUR recipes at the pinned versions; all land in `testing` first and reach `stable` only by promotion:
+
+| Package | Pin (`sources.env`) | Origin of recipe | Notes |
+| --- | --- | --- | --- |
+| `cliamp` | `v3.1.0` | AUR `cliamp` adapted; upstream bjarneo/cliamp | Go; x86_64/aarch64 |
+| `disktree-bin` | `v0.11.0` | AUR `disktree-bin` adapted; upstream tobi/disktree | prebuilt release binary; x86_64/aarch64 |
+| `herdr` | `v0.9.5` | AUR `herdr` adapted; upstream herdrdev/herdr | Rust+zig; vendors pinned zig 0.16.0 (Arch zig is 0.17, zig0.16 is AUR-only); x86_64/aarch64 |
+| `localsend` | `v1.19.1` | AUR `localsend` adapted; upstream localsend/localsend | Flutter/fvm; x86_64 only (fvm is x86_64-only in extra) |
+| `owe` | `v0.2.10` | AUR `owe` adapted; upstream omacom/owe | meson+cmake QML plugin; x86_64/aarch64. Note: #25 dropped oma apps, #37 P1 explicitly re-includes owe |
+| `pi-coding-agent` | `v1.12.0` | AUR `pi-coding-agent` adapted; upstream earendil-works/pi | npm workspace build; x86_64/aarch64 |
+| `playwright-cli` | `0.1.27` | AUR `playwright-cli` adapted; upstream @playwright/cli (npm) | npm tarball; any |
+| `qtengine` | `0.2.4` | AUR `qtengine` adapted; upstream kossLAN/qtengine | cmake Qt5+Qt6 platform theme; x86_64/aarch64. Note: #25 said no patched qtengine; this is the unpatched upstream recipe per #37 P1 |
+| `tzupdate` | `3.1.0` | AUR `tzupdate` adapted; upstream cdown/tzupdate | Rust; x86_64 (AUR arch list) |
+| `ufw-docker` | `251123` | AUR `ufw-docker` adapted; upstream chaifeng/ufw-docker | shell script; any; sha256 recomputed, SPDX license fixed |
+| `heroic-games-launcher-bin` | `v2.22.4` | AUR `heroic-games-launcher-bin` adapted; upstream Heroic-Games-Launcher/HeroicGamesLauncher | prebuilt Electron .pacman payload; x86_64 |
+| `vkbasalt` | `v0.3.2.10` | AUR `vkbasalt` adapted; upstream DadSchoorse/vkBasalt | meson Vulkan layer; x86_64 |
+| `lib32-vkbasalt` | `v0.3.2.10` | AUR `lib32-vkbasalt` adapted; upstream DadSchoorse/vkBasalt | 32-bit build; depends on intra-repo vkbasalt, CI builds it locally first; x86_64 |
+| `xpadneo-dkms` | `v0.10.6` | AUR `xpadneo-dkms` adapted; upstream atar-axis/xpadneo | DKMS source package; any; sha256 recomputed |
+
 Original AUR, `hecknt/arch-bootc-pkgs`, and `Lumaeris/homebrew-arch` maintainer credits are preserved in each PKGBUILD header. No `SKIP` checksums are used: every `sha256sums` value was computed from the exact pinned upstream source. CI verifies the sources on a clean `makepkg` run. The three Fristad core PKGBUILDs share `FRISTAD_VERSION=v0.1.1` and the verified sha256sum `fea680b5...` of the `v0.1.1` tag tarball. `ci/build-arch.sh` refuses to build any PKGBUILD carrying a `TODO-compute` checksum placeholder, and `ci/config.sh` lists any such package in `GEMS_ARCH_PENDING_CHECKSUMS` to keep it out of the build matrix.
 
 `.SRCINFO` files for `bootc` and `uupd` are copied verbatim from `hecknt/arch-bootc-pkgs` at the same `pkgver`/`pkgrel` and metadata. CI runs `makepkg --printsrcinfo` for every PKGBUILD and publishes the generated files under `https://edward.tarxz.zip/gems/arch/srcinfo/` for AUR submission; local `makepkg` is not needed to update them.
@@ -107,3 +126,13 @@ Packages the Arch bootc image build (Fristad#60) takes from Gems rather than bui
 | `cosign` | Arch `extra` | Used directly from Arch's signed repositories. |
 
 Upstream release tarballs of these projects carry no detached signatures that makepkg could check, so the `sha256sums` pin plus Renovate review is the source trust anchor and `--skippgpcheck` stays on in CI.
+
+## Not built: Gems#37 P2 (Edward decision needed)
+
+`asdcontrol`, `fantasi`, `flowtunes`, `fristad-hyprland-titlebars`,
+`fristad-local-ai`, `fristad-screensaver`, `hyprland-preview-share-picker`,
+`superwhisper-bin` are intentionally **not** packaged here. Several conflict
+with earlier drop decisions (dropped oma apps / cut agent layer, no patched
+Hyprland plugins; see Gems#25), and `superwhisper-bin` needs a redistribution
+license review. They stay out of `ci/config.sh` until Edward decides
+build-vs-drop per package; do not add them silently.
