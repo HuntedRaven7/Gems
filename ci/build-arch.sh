@@ -22,7 +22,8 @@ if (($# < 2)); then
 fi
 
 pkg="$1"
-out="$2"
+mkdir -p "$2"
+out="$(cd "$2" && pwd)"
 shift 2
 local_deps=("$@")
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -143,5 +144,4 @@ arch-nspawn -C /etc/pacman.conf -M /etc/makepkg.conf -c "$pacman_cache" "$copy" 
   bash -c 'pacman -Syu --noconfirm --needed namcap >/dev/null && cd /gems-namcap && namcap -m PKGBUILD *.pkg.tar.zst > findings.txt 2>&1 || true'
 bash "${root}/ci/namcap-check.sh" "${check_dir}/findings.txt"
 
-mkdir -p "$out"
 cp "${built[@]}" "$out"/
