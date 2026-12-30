@@ -6,7 +6,7 @@
 # Maintainer: Peter Jackson <pete@peteonrails.com>
 # Contributor: Carmine Paolino <carmine@paolino.me>
 pkgname=voxtype
-pkgver=1.4.1 # renovate: datasource=github-releases depName=peteonrails/voxtype
+pkgver=1.4.5 # renovate: datasource=github-releases depName=peteonrails/voxtype
 pkgrel=2
 pkgdesc="Push-to-talk voice-to-text for Linux (optimized for Wayland, works on X11)"
 arch=('x86_64' 'aarch64')
