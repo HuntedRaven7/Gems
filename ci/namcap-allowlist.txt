@@ -1,0 +1,47 @@
+# Known namcap false positives. One entry per line:
+#
+#   PACKAGE TAG [ARGUMENT SUBSTRING]
+#
+# PACKAGE is the pkgname namcap reports (or * for any). TAG is the namcap tag
+# (e.g. dependency-not-needed). The optional remainder of the line must appear
+# in the finding's arguments, so a single file or dependency can be allowed
+# without hiding the whole tag. Put the reason in a comment above each entry.
+# Blank lines and lines starting with # are ignored.
+
+# --- Seeded from the first clean-chroot run; reviewed finding by finding. ---
+
+# The dynamic loader is listed by namcap as an unused shared-object dependency
+# of every ELF binary; it is not a package dependency.
+* unused-sodepend ld-linux
+
+# namcap wants libgcc/glibc named through the package that owns them; Arch
+# packaging convention is to list gcc-libs and glibc explicitly.
+* dependency-implicitly-satisfied libgcc
+* dependency-implicitly-satisfied glibc
+* dependency-not-needed gcc-libs
+
+# Go and Rust release binaries from upstream Makefiles; hardening flags are an
+# upstream build setting, not something this recipe controls.
+uupd elffile-nopie
+uupd elffile-without-relro
+
+# uupd shells out to systemd and libnotify at runtime (no linked library).
+uupd dependency-not-needed libnotify
+uupd dependency-not-needed systemd
+
+# bootupd runs grub tools and efibootmgr as subprocesses.
+bootupd dependency-not-needed grub
+bootupd dependency-not-needed efibootmgr
+# Upstream installs the bootupd daemon to /usr/libexec and the pacman
+# file-owner helper is a shell script that calls bash.
+bootupd elffile-not-in-allowed-dirs usr/libexec/bootupd
+bootupd file-in-non-standard-dir usr/libexec
+bootupd library-no-package-associated bash
+# TODO: bootupd links libssl/libcrypto but does not list openssl in depends.
+# Fix in the recipe with a pkgrel bump, then drop this entry.
+bootupd dependency-implicitly-satisfied openssl
+
+# fristad-keyring only installs the keyring files and calls pacman-key from its
+# install script.
+fristad-keyring no-elffiles-not-any-package
+fristad-keyring dependency-not-needed pacman

@@ -63,6 +63,8 @@ for pkgbuild in "${GEMS_ROOT}"/arch/*/PKGBUILD; do
   fi
 done
 
+bash "${GEMS_ROOT}/ci/selftest.sh" || fail "ci/selftest.sh failed"
+
 if [[ -f "${GEMS_ROOT}/backports/manifest.json" ]]; then
   while IFS=$'\t' read -r name mode version_var; do
     [[ "$mode" == upstream ]] || continue
