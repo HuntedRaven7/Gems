@@ -22,7 +22,7 @@ makedepends=(
   'cargo'
   'make'
 )
-source=("https://github.com/coreos/bootupd/archive/refs/tags/v${pkgver}.tar.gz")
+source=("${pkgname}-${pkgver}.tar.gz::https://github.com/coreos/bootupd/archive/refs/tags/v${pkgver}.tar.gz")
 sha256sums=('ddfeb5c5a68a24b6da676bce1cc33dff30d066ec4eb2aec2d54da85e666f000f')
 
 prepare() {
