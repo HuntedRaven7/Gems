@@ -13,7 +13,7 @@ license=('Apache-2.0' 'CC0-1.0' 'MIT')
 makedepends=('meson' 'cargo' 'rust')
 install=brew-proxy.install
 source=(
-  "https://codeberg.org/HastD/${pkgname}/archive/v${pkgver}.zip"
+  "${pkgname}-${pkgver}.zip::https://codeberg.org/HastD/${pkgname}/archive/v${pkgver}.zip"
   '40-brew-proxy.preset'
 )
 sha256sums=(
