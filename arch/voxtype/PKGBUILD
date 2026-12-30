@@ -12,7 +12,7 @@ pkgdesc="Push-to-talk voice-to-text for Linux (optimized for Wayland, works on X
 arch=('x86_64' 'aarch64')
 url="https://voxtype.io"
 license=('MIT')
-depends=('alsa-lib' 'bash' 'curl' 'glib2' 'glibc' 'graphene' 'gtk4' 'gtk4-layer-shell' 'libgcc' 'libstdc++' 'pango' 'vulkan-icd-loader')
+depends=('alsa-lib' 'bash' 'cairo' 'curl' 'glib2' 'glibc' 'graphene' 'gtk4' 'gtk4-layer-shell' 'hicolor-icon-theme' 'libgcc' 'libstdc++' 'pango' 'vulkan-icd-loader')
 makedepends=(
     'cargo'
     'clang'
@@ -22,9 +22,6 @@ makedepends=(
     'shaderc'
     'spirv-headers'
     'vulkan-headers'
-    'vulkan-icd-loader'
-    'gtk4'
-    'gtk4-layer-shell'
     'wayland'
     'libxkbcommon'
 )
@@ -39,7 +36,6 @@ optdepends=(
     'pipewire-alsa: ALSA compatibility for PipeWire'
     'pulseaudio-alsa: ALSA compatibility for PulseAudio'
     'onnxruntime>=1.24.0: CPU inference for the ONNX engines'
-    'cairo: GTK4 OSD frontend'
     'wayland: native OSD frontend'
     'libxkbcommon: native OSD frontend'
     'libglvnd: OpenGL rendering for the native OSD frontend'

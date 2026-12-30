@@ -119,10 +119,10 @@ bootc dependency-implicitly-satisfied openssl
 bootc dependency-implicitly-satisfied pcre2
 
 # voxtype ships optional Quickshell/Omarchy QML front-ends; their modules come
-# from quickshell and the shell at runtime. hicolor-icon-theme arrives through
-# its GTK dependencies.
+# from quickshell and the shell at runtime.
 voxtype qml-module-no-package-associated
-voxtype dependency-implicitly-satisfied-optional hicolor-icon-theme
+# voxtype runs the curl CLI to download speech models; it does not link libcurl.
+voxtype dependency-not-needed curl
 
 # fristad is a distribution tree under /usr/share/fristad: its scripts import
 # in-tree modules (collectors, qs.*) and optional system ones (gi, fontTools)
