@@ -5,12 +5,13 @@
 
 pkgname=lima
 pkgver=2.3.1 # renovate: datasource=github-releases depName=lima-vm/lima
-pkgrel=1
+pkgrel=2
 pkgdesc='Linux virtual machines, typically on macOS, for running containerd'
 arch=('x86_64')
 url='https://github.com/lima-vm/lima'
 license=('Apache-2.0')
 depends=(
+  'bash'
   'glibc'
   'gcc-libs'
 )
