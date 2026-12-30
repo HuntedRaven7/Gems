@@ -1,0 +1,105 @@
+name: Promote Arch packages
+
+# Copies the exact, already-built and database-signed packages from the
+# testing channel to stable. Nothing is rebuilt. The stable databases are
+# regenerated and re-signed with the existing Gems signing key, and the
+# /gems/arch alias (which mirrors stable) is refreshed.
+#
+# Monthly CalVer release: dispatch with expect_version set to the release
+# (e.g. 2027.01). Security fast lane: dispatch with the affected package names
+# and the YYYY.MM.N version. See arch/README.md "Releasing".
+
+on:
+  workflow_dispatch:
+    inputs:
+      packages:
+        description: 'Package names to promote (comma-separated), or "all"'
+        required: true
+        default: 'fristad,fristad-settings,fristad-keyring'
+        type: string
+      expect_version:
+        description: 'CalVer every promoted fristad* package must carry (e.g. 2027.01 or 2027.01.1); empty skips the check'
+        required: false
+        default: ''
+        type: string
+
+permissions:
+  contents: read
+
+# Shares a group with the publish job in ci.yml: only one writer at a time to
+# the user-site artifact branch, and queued runs are never cancelled mid-push.
+concurrency:
+  group: gems-publish
+  cancel-in-progress: false
+
+jobs:
+  promote:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Validate inputs
+        env:
+          EXPECT_VERSION: ${{ inputs.expect_version }}
+          PACKAGES: ${{ inputs.packages }}
+        run: |
+          if [[ -n "$EXPECT_VERSION" && ! "$EXPECT_VERSION" =~ ^[0-9]{4}\.(0[1-9]|1[0-2])(\.[1-9][0-9]*)?$ ]]; then
+            echo "expect_version must be CalVer (YYYY.MM or YYYY.MM.N)" >&2
+            exit 1
+          fi
+          if [[ ! "$PACKAGES" =~ ^[A-Za-z0-9@._+,\ -]+$ ]]; then
+            echo "packages must be package names separated by commas, or 'all'" >&2
+            exit 1
+          fi
+      - name: Install repository tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y apt-utils zstd
+      - name: Fetch published artifacts
+        env:
+          USER_SITE_TOKEN: ${{ secrets.USER_SITE_TOKEN }}
+          USER_SITE_REPO: ${{ vars.USER_SITE_REPO }}
+          USER_SITE_BRANCH: ${{ vars.USER_SITE_BRANCH }}
+          USER_SITE_URL: ${{ vars.USER_SITE_URL }}
+        run: |
+          if [[ -z "${USER_SITE_TOKEN:-}" ]]; then
+            echo "USER_SITE_TOKEN is required to publish to the user site" >&2
+            exit 1
+          fi
+          repo="${USER_SITE_REPO:-HuntedRaven7/huntedraven7.github.io}"
+          branch="${USER_SITE_BRANCH:-gems-artifacts}"
+          remote="${USER_SITE_URL:-https://x-access-token:${USER_SITE_TOKEN}@github.com/${repo}.git}"
+          tmp="$(mktemp -d)"
+          git clone --quiet --depth 1 --branch "$branch" "$remote" "$tmp/site"
+          mkdir -p public
+          cp -a "$tmp/site"/. public/
+          rm -rf public/.git "$tmp"
+      - name: Promote testing artifacts into stable
+        env:
+          GEMS_GPG_KEY: ${{ secrets.GPG_KEY_DATA }}
+          GEMS_GPG_KEY_ID: ${{ vars.GPG_KEY_ID }}
+          GEMS_GPG_PASSPHRASE: ${{ secrets.GPG_KEY_PASSPHRASE }}
+          GEMS_PAGES_BASE_URL: ${{ vars.GEMS_PAGES_BASE_URL }}
+          GEMS_PROMOTE_EXPECT_VERSION: ${{ inputs.expect_version }}
+          PROMOTE_PACKAGES: ${{ inputs.packages }}
+        run: bash ci/publish-arch.sh promote public "$PROMOTE_PACKAGES"
+      - name: Push artifacts to user site branch
+        env:
+          USER_SITE_TOKEN: ${{ secrets.USER_SITE_TOKEN }}
+          USER_SITE_REPO: ${{ vars.USER_SITE_REPO }}
+          USER_SITE_BRANCH: ${{ vars.USER_SITE_BRANCH }}
+        run: bash ci/publish-user-site.sh public
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: public
+      - name: Deploy to GitHub Pages
+        id: deploy
+        uses: actions/deploy-pages@v5

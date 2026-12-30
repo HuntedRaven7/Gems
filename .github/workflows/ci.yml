@@ -5,12 +5,6 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
-    inputs:
-      promote_arch:
-        description: 'Promote Arch packages testing -> stable (comma-separated names, or "all"); leave empty for a normal publish'
-        required: false
-        default: ''
-        type: string
 
 permissions:
   contents: read
@@ -140,7 +134,6 @@ jobs:
           if-no-files-found: ignore
 
   arch:
-    if: github.event_name != 'workflow_dispatch' || inputs.promote_arch == ''
     needs: [validate, matrix]
     runs-on: ${{ matrix.arch == 'aarch64' && 'ubuntu-24.04-arm' || 'ubuntu-latest' }}
     # --privileged: devtools builds in a clean systemd-nspawn chroot.
@@ -208,7 +201,7 @@ jobs:
   # fristad depends on fristad-keyring and fristad-settings built in `arch`,
   # so it runs as a separate x86_64-only job after those artifacts exist.
   arch-fristad:
-    if: (github.event_name != 'workflow_dispatch' || inputs.promote_arch == '') && !contains(fromJSON(needs.matrix.outputs.arch_pending), 'fristad')
+    if: ${{ !contains(fromJSON(needs.matrix.outputs.arch_pending), 'fristad') }}
     # Builds its own keyring/settings dependencies locally, so it need not wait
     # for the unrelated Gems arch matrix (including slow Rust/aarch64 builds).
     needs: [validate, matrix]
@@ -277,7 +270,6 @@ jobs:
           if-no-files-found: error
 
   package:
-    if: github.event_name != 'workflow_dispatch' || inputs.promote_arch == ''
     needs: [validate, matrix, backport]
     runs-on: ubuntu-latest
     timeout-minutes: 90
@@ -338,7 +330,7 @@ jobs:
   publish:
     # Every Arch build (clean chroot + namcap gate) and every Debian build must
     # succeed; a failure anywhere leaves both channels untouched.
-    if: needs.package.result == 'success' && needs.arch.result == 'success' && (needs.arch-fristad.result == 'success' || needs.arch-fristad.result == 'skipped') && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.promote_arch == '')) && github.ref == 'refs/heads/main'
+    if: needs.package.result == 'success' && needs.arch.result == 'success' && (needs.arch-fristad.result == 'success' || needs.arch-fristad.result == 'skipped') && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
     needs: [package, arch, arch-fristad]
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -447,67 +439,6 @@ jobs:
             exit 1
           fi
           bash ci/publish-user-site.sh public
-      - uses: actions/upload-pages-artifact@v5
-        with:
-          path: public
-      - name: Deploy to GitHub Pages
-        id: deploy
-        uses: actions/deploy-pages@v5
-
-  # Manual promotion: copies the exact tested artifacts from testing to stable
-  # (no rebuild), then regenerates and signs the stable databases.
-  # Trigger with workflow_dispatch and promote_arch=all or comma-separated names.
-  promote:
-    if: github.event_name == 'workflow_dispatch' && inputs.promote_arch != '' && github.ref == 'refs/heads/main'
-    needs: validate
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    permissions:
-      contents: read
-      pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
-    steps:
-      - uses: actions/checkout@v7
-      - name: Install repository tools
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y apt-utils zstd
-      - name: Fetch published artifacts
-        env:
-          USER_SITE_TOKEN: ${{ secrets.USER_SITE_TOKEN }}
-          USER_SITE_REPO: ${{ vars.USER_SITE_REPO }}
-          USER_SITE_BRANCH: ${{ vars.USER_SITE_BRANCH }}
-          USER_SITE_URL: ${{ vars.USER_SITE_URL }}
-        run: |
-          if [[ -z "${USER_SITE_TOKEN:-}" ]]; then
-            echo "USER_SITE_TOKEN is required to publish to the user site" >&2
-            exit 1
-          fi
-          repo="${USER_SITE_REPO:-HuntedRaven7/huntedraven7.github.io}"
-          branch="${USER_SITE_BRANCH:-gems-artifacts}"
-          remote="${USER_SITE_URL:-https://x-access-token:${USER_SITE_TOKEN}@github.com/${repo}.git}"
-          tmp="$(mktemp -d)"
-          git clone --quiet --depth 1 --branch "$branch" "$remote" "$tmp/site"
-          mkdir -p public
-          cp -a "$tmp/site"/. public/
-          rm -rf public/.git "$tmp"
-      - name: Promote testing artifacts into stable
-        env:
-          GEMS_GPG_KEY: ${{ secrets.GPG_KEY_DATA }}
-          GEMS_GPG_KEY_ID: ${{ vars.GPG_KEY_ID }}
-          GEMS_GPG_PASSPHRASE: ${{ secrets.GPG_KEY_PASSPHRASE }}
-          GEMS_PAGES_BASE_URL: ${{ vars.GEMS_PAGES_BASE_URL }}
-          PROMOTE_ARCH: ${{ inputs.promote_arch }}
-        run: bash ci/publish-arch.sh promote public "$PROMOTE_ARCH"
-      - name: Push artifacts to user site branch
-        env:
-          USER_SITE_TOKEN: ${{ secrets.USER_SITE_TOKEN }}
-          USER_SITE_REPO: ${{ vars.USER_SITE_REPO }}
-          USER_SITE_BRANCH: ${{ vars.USER_SITE_BRANCH }}
-        run: bash ci/publish-user-site.sh public
       - uses: actions/upload-pages-artifact@v5
         with:
           path: public

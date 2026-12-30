@@ -17,6 +17,11 @@
 # usage:
 #   publish-arch.sh PACKAGES_DIR PUBLIC_DIR [PREVIOUS_PUBLIC_DIR]
 #   publish-arch.sh promote PUBLIC_DIR [PACKAGE ... | all]
+#
+# Promotion also checks, before copying anything, that the testing databases
+# carry a valid signature from the signing key (needs GEMS_GPG_KEY), and, when
+# GEMS_PROMOTE_EXPECT_VERSION is set (e.g. 2027.01), that every promoted
+# package whose name starts with "fristad" has exactly that pkgver.
 set -euo pipefail
 
 source "$(dirname "${BASH_SOURCE[0]}")/config.sh"
@@ -263,7 +268,47 @@ sudo pacman -Sy</pre>
 HTML
 }
 
+# pkgver (without pkgrel) read from a package's .PKGINFO.
+gems_pkgver_of() {
+  local pkg="$1" info
+  if command -v bsdtar >/dev/null 2>&1; then
+    info="$(bsdtar -xOf "$pkg" .PKGINFO 2>/dev/null || true)"
+  else
+    info="$(tar --zstd -xOf "$pkg" .PKGINFO 2>/dev/null || true)"
+  fi
+  printf '%s\n' "$info" | sed -n 's/^pkgver = //p; ' | head -n1 | sed 's/-[^-]*$//'
+}
+
+# Refuse to promote from a testing channel whose database is unsigned or
+# carries a bad signature, so only artifacts published by this pipeline move.
+gems_verify_testing_signatures() {
+  local dir db
+  [[ -n "$gnupghome" ]] || { echo "publish-arch: promotion needs GEMS_GPG_KEY to verify and re-sign databases" >&2; exit 1; }
+  for dir in "$testing_x86" "$testing_arm"; do
+    db="${dir}/${repo_name}.db.tar.gz"
+    [[ -f "$db" ]] || continue
+    [[ -f "${dir}/${repo_name}.db.sig" ]] || { echo "publish-arch: ${dir} database has no signature" >&2; exit 1; }
+    GNUPGHOME="$gnupghome" gpg --batch --verify "${dir}/${repo_name}.db.sig" "$db" >/dev/null 2>&1 \
+      || { echo "publish-arch: bad signature on ${db}" >&2; exit 1; }
+  done
+}
+
+# With GEMS_PROMOTE_EXPECT_VERSION set, a Fristad package at any other version
+# stops the promotion.
+gems_check_expected_version() {
+  local pkg="$1" name ver
+  [[ -n "${GEMS_PROMOTE_EXPECT_VERSION:-}" ]] || return 0
+  name="$(gems_pkgname_of "$pkg")"
+  [[ "$name" == fristad* ]] || return 0
+  ver="$(gems_pkgver_of "$pkg")"
+  if [[ "$ver" != "$GEMS_PROMOTE_EXPECT_VERSION" ]]; then
+    echo "publish-arch: testing has ${name} ${ver}, expected ${GEMS_PROMOTE_EXPECT_VERSION}; not promoting" >&2
+    exit 1
+  fi
+}
+
 if [[ "$mode" == "promote" ]]; then
+  gems_verify_testing_signatures
   [[ -d "${testing_x86}" && -d "${stable_x86}" ]] || {
     echo "publish-arch: promote requires existing testing and stable channels in ${arch_dir}" >&2
     exit 1
@@ -285,6 +330,7 @@ if [[ "$mode" == "promote" ]]; then
       src="${pair%%|*}"
       dest="${pair##*|}"
       for pkg in "${src}"/*"${pkg_ext}"; do
+        gems_check_expected_version "$pkg"
         gems_copy_pkg "$pkg" "$dest"
         ((promoted += 1))
       done
@@ -298,6 +344,7 @@ if [[ "$mode" == "promote" ]]; then
         dest="${pair##*|}"
         for pkg in "${src}"/*"${pkg_ext}"; do
           [[ "$(gems_pkgname_of "$pkg")" == "$name" ]] || continue
+          gems_check_expected_version "$pkg"
           gems_copy_pkg "$pkg" "$dest"
           ((promoted += 1))
         done
