@@ -4,7 +4,7 @@
 # Gems' sources.env pin LIMA_VERSION=v2.3.1 already matches AUR's version.
 
 pkgname=lima
-pkgver=2.3.1 # renovate: datasource=github-releases depName=lima-vm/lima
+pkgver=2.3.2 # renovate: datasource=github-releases depName=lima-vm/lima
 pkgrel=2
 pkgdesc='Linux virtual machines, typically on macOS, for running containerd'
 arch=('x86_64')
