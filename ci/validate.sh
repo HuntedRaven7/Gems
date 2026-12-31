@@ -31,6 +31,15 @@ for script in "${GEMS_ROOT}"/ci/*.sh; do warn_exec "$script"; done
 grep -q 'limit_hard=' "${GEMS_ROOT}/ci/publish-user-site.sh" \
   || fail "ci/publish-user-site.sh: oversized-file preflight missing"
 
+# zstd .debs (dh_builddeb -Zzstd, for the size-limited artifacts branch)
+# trip Debian lintian's malformed-deb-archive error; ci/build-package.sh
+# must keep suppressing that tag for those packages or every Debian-suite
+# build of them goes red despite dpkg/apt unpacking them fine.
+if grep -Rqs 'dh_builddeb.*-Zzstd' "${GEMS_ROOT}"/packages/*/debian/rules; then
+  grep -q 'malformed-deb-archive' "${GEMS_ROOT}/ci/build-package.sh" \
+    || fail "ci/build-package.sh: malformed-deb-archive suppression missing for zstd-built packages"
+fi
+
 gems_load_sources
 
 for package in "${GEMS_PACKAGES[@]}"; do
