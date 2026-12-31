@@ -44,6 +44,15 @@ grep -q 'fetch --quiet --depth 1 origin' "${GEMS_ROOT}/arch/homebrew/PKGBUILD" \
   || fail "arch/homebrew/PKGBUILD: shallow-to-tag step missing (package exceeds GitHub's 100 MiB file limit)"
 grep -q 'limit_hard=' "${GEMS_ROOT}/ci/publish-user-site.sh" \
   || fail "ci/publish-user-site.sh: oversized-file preflight missing"
+
+# zstd .debs (dh_builddeb -Zzstd, for the size-limited artifacts branch)
+# trip Debian lintian's malformed-deb-archive error; ci/build-package.sh
+# must keep suppressing that tag for those packages or every Debian-suite
+# build of them goes red despite dpkg/apt unpacking them fine.
+if grep -Rqs 'dh_builddeb.*-Zzstd' "${GEMS_ROOT}"/packages/*/debian/rules; then
+  grep -q 'malformed-deb-archive' "${GEMS_ROOT}/ci/build-package.sh" \
+    || fail "ci/build-package.sh: malformed-deb-archive suppression missing for zstd-built packages"
+fi
 grep -q 'pool/main/${hash}' "${GEMS_ROOT}/ci/publish.sh" \
   || fail "ci/publish.sh: shared content-addressed pool missing (per-suite pools duplicate identical .debs)"
 grep -q 'ln -sfn "stable/' "${GEMS_ROOT}/ci/publish-arch.sh" \

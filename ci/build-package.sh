@@ -188,15 +188,30 @@ mv "${built[@]}" "$outdir"/
 
 # Errors are fatal; warnings are reported but do not block publication.
 lintian_args=(--fail-on error)
+suppress_tags=()
 if [[ "$package" == "voxtype" ]]; then
   # debhelper and the upstream conffiles file both register the same file.
-  lintian_args+=(--suppress-tags duplicate-conffile)
+  suppress_tags+=(duplicate-conffile)
 elif [[ "$package" == "homebrew" ]]; then
   # The pinned brew-setup.service expects the tarball at this exact path.
   # The fish vendor config is optional and harmless without fish installed.
-  lintian_args+=(--suppress-tags file-directly-in-usr-share,missing-dep-for-interpreter)
+  suppress_tags+=(file-directly-in-usr-share missing-dep-for-interpreter)
 elif [[ "$package" == "mise" ]]; then
   # Upstream statically links libyaml into the Rust binary.
-  lintian_args+=(--suppress-tags embedded-library)
+  suppress_tags+=(embedded-library)
+fi
+# Large packages build their .deb at zstd level 19 (dh_builddeb -Zzstd in
+# debian/rules) to fit the size-limited artifacts branch. dpkg/apt in every
+# suite we publish for unpack zstd .debs, but Debian's lintian rejects the
+# compression as malformed-deb-archive (Ubuntu's lintian accepts it). This
+# is a private APT repo, not the Debian archive, so suppress that one tag
+# for exactly the zstd-built packages on Debian suites; every other tag,
+# and malformed-archive checking for non-zstd packages, stays fatal.
+if [[ "$(gems_distro "$suite")" == debian ]] \
+  && grep -Eq 'dh_builddeb.*-Zzstd' "${REPO}/packages/${package}/debian/rules"; then
+  suppress_tags+=(malformed-deb-archive)
+fi
+if ((${#suppress_tags[@]})); then
+  lintian_args+=(--suppress-tags "$(IFS=,; echo "${suppress_tags[*]}")")
 fi
 lintian "${lintian_args[@]}" "${published[@]}"
