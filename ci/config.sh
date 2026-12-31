@@ -9,7 +9,7 @@ GEMS_CACHE_SCHEMA=1
 # Debian/Ubuntu packages (each has packages/<name>/debian/).
 GEMS_PACKAGES=(bootc voxtype quickshell umbriel ly uupd bootupd geode mise lima homebrew brew-proxy)
 # Arch-only packages (each has arch/<name>/PKGBUILD, no Debian packaging).
-GEMS_ARCH_PACKAGES=(bootc brew-proxy bootupd geode homebrew lima uupd voxtype paru fristad-settings fristad-keyring chunkah fristad disktree-bin playwright-cli qtengine tzupdate vkbasalt lib32-vkbasalt xpadneo-dkms)
+GEMS_ARCH_PACKAGES=(bootc brew-proxy bootupd geode homebrew lima uupd voxtype paru fristad-settings fristad-keyring chunkah fristad disktree-bin qtengine tzupdate vkbasalt lib32-vkbasalt xpadneo-dkms)
 # Packages with unresolved checksum TODOs are kept out of the CI build matrix;
 # empty now that the Fristad v0.1.0 tag tarball checksum is verified.
 GEMS_ARCH_PENDING_CHECKSUMS=()
@@ -41,7 +41,6 @@ declare -A GEMS_REPOS=(
   [fristad-settings]=HuntedRaven7/Fristad
   [fristad-keyring]=HuntedRaven7/Fristad
   [disktree-bin]=tobi/disktree
-  [playwright-cli]=@playwright/cli
   [qtengine]=kossLAN/qtengine
   [tzupdate]=cdown/tzupdate
   [vkbasalt]=DadSchoorse/vkBasalt
@@ -71,7 +70,6 @@ declare -A GEMS_ARCH_PKG_ARCHES=(
   [tzupdate]=x86_64
   [vkbasalt]=x86_64
   [lib32-vkbasalt]=x86_64
-  [playwright-cli]=any
   [xpadneo-dkms]=any
 )
 

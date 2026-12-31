@@ -34,7 +34,6 @@ Arch-only packages (no Debian packaging; see [`arch/README.md`](arch/README.md))
 | `fristad-settings` | <https://github.com/HuntedRaven7/Fristad> | System-owned `/etc` and install data pinned to `FRISTAD_VERSION`; `x86_64` |
 | `fristad` | <https://github.com/HuntedRaven7/Fristad> | Core CLI, shell, themes and defaults pinned to `FRISTAD_VERSION`; `x86_64` |
 | `disktree-bin` | https://aur.archlinux.org/packages/disktree-bin | Fristad AUR set (Gems#37 P1), adapted from AUR; `testing` first |
-| `playwright-cli` | https://aur.archlinux.org/packages/playwright-cli | Fristad AUR set (Gems#37 P1), adapted from AUR; `testing` first |
 | `qtengine` | https://aur.archlinux.org/packages/qtengine | Fristad AUR set (Gems#37 P1), adapted from AUR; `testing` first |
 | `tzupdate` | https://aur.archlinux.org/packages/tzupdate | Fristad AUR set (Gems#37 P1), adapted from AUR; `testing` first |
 | `vkbasalt` | https://aur.archlinux.org/packages/vkbasalt | Fristad AUR set (Gems#37 P1), adapted from AUR; `testing` first |
