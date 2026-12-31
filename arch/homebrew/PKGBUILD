@@ -6,7 +6,7 @@
 # package()) when Renovate bumps UBLUE_BREW_REF.
 
 pkgname=homebrew
-pkgver=7.0.22 # renovate: datasource=github-releases depName=Homebrew/brew
+pkgver=7.0.25 # renovate: datasource=github-releases depName=Homebrew/brew
 pkgrel=2
 pkgdesc='The Missing Package Manager for macOS (or Linux), prebuilt for bootc images'
 arch=('x86_64')
