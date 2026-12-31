@@ -37,7 +37,6 @@ Fristad base/gaming AUR set (Gems#37 P1), adapted from the AUR recipes at the pi
 | Package | Pin (`sources.env`) | Origin of recipe | Notes |
 | --- | --- | --- | --- |
 | `disktree-bin` | `v0.11.0` | AUR `disktree-bin` adapted; upstream tobi/disktree | prebuilt release binary; x86_64/aarch64 |
-| `playwright-cli` | `0.1.27` | AUR `playwright-cli` adapted; upstream @playwright/cli (npm) | npm tarball; any |
 | `qtengine` | `0.2.4` | AUR `qtengine` adapted; upstream kossLAN/qtengine | cmake Qt5+Qt6 platform theme; x86_64/aarch64. Note: #25 said no patched qtengine; this is the unpatched upstream recipe per #37 P1 |
 | `tzupdate` | `3.1.0` | AUR `tzupdate` adapted; upstream cdown/tzupdate | Rust; x86_64 (AUR arch list) |
 | `vkbasalt` | `v0.3.2.10` | AUR `vkbasalt` adapted; upstream DadSchoorse/vkBasalt | meson Vulkan layer; x86_64 |
