@@ -95,4 +95,14 @@ fi
 grep -q 'homebrew-0-1-x86_64.pkg.tar.zst is 101 MiB' "${tmp}/big.log" \
   || fail "publish-user-site preflight did not name the oversized file"
 
+# Symlinked alias files count at their dereferenced size: Pages packing
+# dereferences links, so the preflight must too, or it under-reports.
+mkdir -p "${tmp}/site-link/arch/stable"
+truncate -s 60M "${tmp}/site-link/arch/stable/big-1-1-x86_64.pkg.tar.zst"
+ln -s stable/big-1-1-x86_64.pkg.tar.zst "${tmp}/site-link/arch/big-1-1-x86_64.pkg.tar.zst"
+GEMS_PUBLISH_DRY_RUN=1 bash "${here}/publish-user-site.sh" "${tmp}/site-link" \
+  >"${tmp}/link.log" 2>&1 || fail "publish-user-site preflight rejected a symlinked tree"
+grep -q 'artifact tree is 120 MiB dereferenced' "${tmp}/link.log" \
+  || fail "publish-user-site preflight did not count symlinks dereferenced"
+
 echo "selftest: ok"
