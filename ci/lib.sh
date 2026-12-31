@@ -79,7 +79,7 @@ gems_load_sources() {
 gems_package_version() {
   local package="$1" var
   gems_load_sources
-  var="${GEMS_VERSION_VARS[$package]:-$(gems_upper "$package")_VERSION}"
+  var="$(gems_upper "$package")_VERSION"
   printf '%s' "${!var:-}"
 }
 

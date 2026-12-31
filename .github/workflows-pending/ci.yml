@@ -1,0 +1,256 @@
+# STAGED, NOT LIVE: move to .github/workflows/ci.yml (the GitHub App used
+# for snapshot pushes has no workflows permission). APT-only replacement
+# for the live ci.yml: no Arch matrix or Fristad job, publish needs
+# only the Debian package matrix. Move this into place on the PR branch
+# BEFORE merging, or the live Arch jobs will call the stubbed
+# Arch scripts and fail the publish gate.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - name: ShellCheck new CI scripts
+        run: shellcheck -x -S warning ci/selftest.sh
+      - name: Validate repository metadata
+        run: bash ci/validate.sh
+
+  matrix:
+    needs: validate
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      packages: ${{ steps.matrix.outputs.packages }}
+      suites: ${{ steps.matrix.outputs.suites }}
+      backport_suites: ${{ steps.matrix.outputs.backport_suites }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build matrices
+        id: matrix
+        run: |
+          packages="$(bash -c 'source ci/config.sh; printf "%s\n" "${GEMS_PACKAGES[@]}"' \
+            | jq -R -s 'split("\n")[:-1]')"
+          suites="$(bash -c 'source ci/config.sh; printf "%s\n" "${GEMS_SUITES[@]}"' \
+            | jq -R -s 'split("\n")[:-1]')"
+          backport_suites="$(jq -c '[.[].targets[]] | unique' backports/manifest.json)"
+          echo "suites=$(jq -c '.' <<<"$suites")" >> "$GITHUB_OUTPUT"
+          echo "backport_suites=$backport_suites" >> "$GITHUB_OUTPUT"
+          echo "packages=$(jq -c --argjson suites "$suites" '[.[] as $p | $suites[] | {package: $p, suite: .}]' <<<"$packages")" >> "$GITHUB_OUTPUT"
+
+  backport:
+    needs: matrix
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: ${{ fromJSON(needs.matrix.outputs.backport_suites) }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Select container image
+        id: image
+        env:
+          SUITE: ${{ matrix.suite }}
+        run: |
+          image="$(bash -c 'source ci/config.sh; gems_image "$SUITE"')"
+          echo "image=$image" >> "$GITHUB_OUTPUT"
+          mkdir -p ".build/backports/${SUITE}"
+      - name: Compute backport cache key
+        id: key
+        env:
+          SUITE: ${{ matrix.suite }}
+        run: |
+          key="$(bash ci/cache-key.sh backport "$SUITE")"
+          echo "key=$key" >> "$GITHUB_OUTPUT"
+      - name: Restore backport cache
+        id: restore
+        uses: actions/cache/restore@v6
+        with:
+          path: .build/backports/${{ matrix.suite }}
+          key: ${{ steps.key.outputs.key }}
+      - name: Build backports for ${{ matrix.suite }} in manifest order
+        if: steps.restore.outputs.cache-hit != 'true'
+        env:
+          SUITE: ${{ matrix.suite }}
+        run: |
+          set -e
+          while IFS= read -r name; do
+            docker run --rm -v "$PWD:/repo" -w /repo -e REPO=/repo \
+              "${{ steps.image.outputs.image }}" bash ci/build-backport.sh "$name" "$SUITE"
+          done < <(jq -r --arg suite "$SUITE" \
+            '.[] | select(.targets | index($suite) != null) | .name' backports/manifest.json)
+      - name: Check backport output
+        id: output
+        env:
+          SUITE: ${{ matrix.suite }}
+        run: |
+          if compgen -G ".build/backports/${SUITE}/*.deb" > /dev/null; then
+            echo "has=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "has=false" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Save backport cache
+        if: steps.restore.outputs.cache-hit != 'true' && steps.output.outputs.has == 'true' && (github.ref == 'refs/heads/main' || vars.GEMS_CACHE_WRITE_ON_PR == 'true')
+        uses: actions/cache/save@v6
+        with:
+          path: .build/backports/${{ matrix.suite }}
+          key: ${{ steps.key.outputs.key }}
+      - uses: actions/upload-artifact@v7
+        with:
+          name: backports-${{ matrix.suite }}
+          path: .build/backports/${{ matrix.suite }}/*.deb
+          if-no-files-found: ignore
+
+  package:
+    needs: [validate, matrix, backport]
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.matrix.outputs.packages) }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Select container image
+        id: image
+        env:
+          SUITE: ${{ matrix.suite }}
+        run: |
+          image="$(bash -c 'source ci/config.sh; gems_image "$SUITE"')"
+          echo "image=$image" >> "$GITHUB_OUTPUT"
+      - name: Compute package cache key
+        id: key
+        env:
+          SUITE: ${{ matrix.suite }}
+          PACKAGE: ${{ matrix.package }}
+        run: |
+          key="$(bash ci/cache-key.sh package "$PACKAGE" "$SUITE")"
+          echo "key=$key" >> "$GITHUB_OUTPUT"
+      - name: Restore package cache
+        id: restore
+        uses: actions/cache/restore@v6
+        with:
+          path: .build/out/${{ matrix.suite }}
+          key: ${{ steps.key.outputs.key }}
+      - name: Download backports for ${{ matrix.suite }}
+        if: steps.restore.outputs.cache-hit != 'true' && contains(fromJSON(needs.matrix.outputs.backport_suites), matrix.suite)
+        uses: actions/download-artifact@v8
+        with:
+          name: backports-${{ matrix.suite }}
+          path: .build/backports/${{ matrix.suite }}
+          if-no-files-found: ignore
+      - name: Build ${{ matrix.package }} for ${{ matrix.suite }}
+        if: steps.restore.outputs.cache-hit != 'true'
+        env:
+          SUITE: ${{ matrix.suite }}
+          PACKAGE: ${{ matrix.package }}
+        run: |
+          docker run --rm -v "$PWD:/repo" -w /repo -e REPO=/repo \
+            "${{ steps.image.outputs.image }}" bash ci/build-package.sh "$PACKAGE" "$SUITE"
+      - name: Save package cache
+        if: steps.restore.outputs.cache-hit != 'true' && (github.ref == 'refs/heads/main' || vars.GEMS_CACHE_WRITE_ON_PR == 'true')
+        uses: actions/cache/save@v6
+        with:
+          path: .build/out/${{ matrix.suite }}
+          key: ${{ steps.key.outputs.key }}
+      - uses: actions/upload-artifact@v7
+        with:
+          name: packages-${{ matrix.suite }}-${{ matrix.package }}
+          path: .build/out/${{ matrix.suite }}/*.deb
+          if-no-files-found: error
+
+  publish:
+    # Every Debian build must succeed; a failure anywhere leaves the APT
+    # suites untouched. Gems is APT-only: no Arch/pacman channel is built
+    # or published here (Arch packages live in the Fristad GHCR layer).
+    if: needs.package.result == 'success' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
+    needs: [package]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    # One writer at a time to the user-site artifact branch; queued runs
+    # are not cancelled mid-push.
+    concurrency:
+      group: gems-publish
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install APT repository tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y apt-utils zstd
+      - name: Download stable artifacts
+        uses: actions/download-artifact@v8
+        with:
+          pattern: '*stable*'
+          path: artifacts/stable
+          merge-multiple: true
+      - name: Download testing artifacts
+        uses: actions/download-artifact@v8
+        with:
+          pattern: '*testing*'
+          path: artifacts/testing
+          merge-multiple: true
+      - name: Download sid artifacts
+        uses: actions/download-artifact@v8
+        with:
+          pattern: '*sid*'
+          path: artifacts/sid
+          merge-multiple: true
+      - name: Download resolute artifacts
+        uses: actions/download-artifact@v8
+        with:
+          pattern: '*resolute*'
+          path: artifacts/resolute
+          merge-multiple: true
+      - name: Download stonking artifacts
+        uses: actions/download-artifact@v8
+        with:
+          pattern: '*stonking*'
+          path: artifacts/stonking
+          merge-multiple: true
+      - name: Generate and sign APT repository
+        env:
+          GEMS_GPG_KEY: ${{ secrets.GPG_KEY_DATA }}
+          GEMS_GPG_KEY_ID: ${{ vars.GPG_KEY_ID }}
+          GEMS_GPG_PASSPHRASE: ${{ secrets.GPG_KEY_PASSPHRASE }}
+          GEMS_PAGES_BASE_URL: ${{ vars.GEMS_PAGES_BASE_URL }}
+        run: bash ci/publish.sh artifacts public
+      - name: Push artifacts to user site branch
+        env:
+          USER_SITE_TOKEN: ${{ secrets.USER_SITE_TOKEN }}
+          USER_SITE_REPO: ${{ vars.USER_SITE_REPO }}
+          USER_SITE_BRANCH: ${{ vars.USER_SITE_BRANCH }}
+        run: |
+          if [[ -z "$USER_SITE_TOKEN" ]]; then
+            echo "USER_SITE_TOKEN is required to publish to the user site" >&2
+            exit 1
+          fi
+          bash ci/publish-user-site.sh public
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: public
+      - name: Deploy to GitHub Pages
+        id: deploy
+        uses: actions/deploy-pages@v5

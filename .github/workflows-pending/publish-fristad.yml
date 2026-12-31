@@ -1,0 +1,20 @@
+# STAGED, NOT LIVE: preferred finish is deleting
+# .github/workflows/publish-fristad.yml outright. If deletion is not done, moving
+# this stub over it disables the workflow: Gems is APT-only and Arch
+# packages live in the Fristad GHCR layer (see arch/README.md).
+name: Publish Arch packages (removed)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  removed:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Arch publishing is removed
+        run: |
+          echo "Gems is APT-only; Arch packages live in the Fristad GHCR layer." >&2
+          exit 1
