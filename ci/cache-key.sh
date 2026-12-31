@@ -46,6 +46,9 @@ cache_hash() {
   {
     printf '%s\n' "$VERSIONS"
     if ((${#files[@]})); then
+      # Modes matter (debian/rules, maintainer scripts): a mode-only change
+      # must not reuse a cached build.
+      printf '%s\0' "${files[@]}" | xargs -0 stat -c '%a %n' | sort
       printf '%s\0' "${files[@]}" \
         | xargs -0 sha256sum \
         | sort
@@ -83,6 +86,16 @@ case "$kind" in
       "$GEMS_ROOT/ci/build-package.sh" "$GEMS_ROOT/ci/cache-key.sh" \
       "$GEMS_ROOT/backports/manifest.json" "$GEMS_ROOT/sources.env" \
       "$GEMS_ROOT/packages/${name}")
+    # Backport .debs are installed before Build-Depends resolution, so a
+    # backport packaging change can change this build even at the same
+    # donor version.
+    while IFS= read -r bp_name; do
+      if [[ -d "${GEMS_ROOT}/backports/${bp_name}/debian" ]]; then
+        paths+=("${GEMS_ROOT}/backports/${bp_name}/debian")
+      fi
+    done < <(jq -r --arg suite "$suite" \
+      '.[] | select(.targets | index($suite) != null) | .name' \
+      "${GEMS_ROOT}/backports/manifest.json")
     prefix="gems-v${GEMS_CACHE_SCHEMA}-package-$(safe "$name")-$(safe "$(gems_distro "$suite")")-$(safe "$suite")-$(safe "$pin")"
     ;;
   *)

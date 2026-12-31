@@ -6,9 +6,9 @@ upstream repository. It is not maintained here.
 ## Upstream source
 
 - Repository: `peteonrails/voxtype` (GitHub)
-- Pin: tag `v1.3.2` (set by `VOXTYPE_VERSION=v1.3.2` in `sources.env`)
+- Pin: tag `v2.0.0` (set by `VOXTYPE_VERSION=v2.0.0` in `sources.env`)
 - Vendored path at that tag: `packaging/debian/`
-- Direct listing: <https://github.com/peteonrails/voxtype/tree/v1.3.2/packaging/debian>
+- Direct listing: <https://github.com/peteonrails/voxtype/tree/v2.0.0/packaging/debian>
 
 ## Vendoring contract
 

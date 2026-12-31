@@ -155,7 +155,7 @@ jobs:
         uses: actions/cache/restore@v6
         with:
           path: arch-out
-          key: arch-pkg-${{ matrix.arch }}-${{ matrix.pkg }}-${{ hashFiles(format('arch/{0}/PKGBUILD', matrix.pkg), 'ci/build-arch.sh', 'ci/namcap-check.sh', 'ci/namcap-allowlist.txt') }}
+          key: arch-pkg-${{ matrix.arch }}-${{ matrix.pkg }}-${{ hashFiles(format('arch/{0}/**', matrix.pkg), 'arch/vkbasalt/**', 'arch/fristad-keyring/**', 'arch/fristad-settings/**', 'ci/build-arch.sh', 'ci/namcap-check.sh', 'ci/namcap-allowlist.txt', 'ci/config.sh', 'sources.env') }}
       - name: Restore Arch tool caches
         if: steps.restore.outputs.cache-hit != 'true'
         uses: actions/cache/restore@v6
@@ -164,7 +164,7 @@ jobs:
             /var/cache/pacman/pkg
             /var/cache/gems/cargo
             /var/cache/gems/go
-          key: arch-tools-${{ matrix.arch }}-${{ matrix.pkg }}-${{ hashFiles(format('arch/{0}/PKGBUILD', matrix.pkg), 'ci/build-arch.sh', 'ci/namcap-check.sh', 'ci/namcap-allowlist.txt') }}
+          key: arch-tools-${{ matrix.arch }}-${{ matrix.pkg }}-${{ hashFiles(format('arch/{0}/**', matrix.pkg), 'arch/vkbasalt/**', 'arch/fristad-keyring/**', 'arch/fristad-settings/**', 'ci/build-arch.sh', 'ci/namcap-check.sh', 'ci/namcap-allowlist.txt', 'ci/config.sh', 'sources.env') }}
           restore-keys: arch-tools-${{ matrix.arch }}-${{ matrix.pkg }}-
       - name: Build Arch package
         if: steps.restore.outputs.cache-hit != 'true'
@@ -172,8 +172,18 @@ jobs:
           if [[ "${{ matrix.pkg }}" == "fristad-settings" ]]; then
             # Build fristad-keyring locally so this job does not depend on a
             # sibling matrix job's artifact (which a cache hit can skip).
-            bash ci/build-arch.sh fristad-keyring arch-out
-            bash ci/build-arch.sh fristad-settings arch-out fristad-keyring
+            # Dependencies build into arch-deps so arch-out (cached and
+            # uploaded as this package's artifact) contains only this
+            # package; a second copy of fristad-keyring built here would
+            # otherwise race the fristad-keyring job's artifact when the
+            # publish job merges arch-* with merge-multiple.
+            bash ci/build-arch.sh fristad-keyring arch-deps
+            GEMS_LOCAL_DEP_DIR="$PWD/arch-deps" bash ci/build-arch.sh fristad-settings arch-out fristad-keyring
+          elif [[ "${{ matrix.pkg }}" == "lib32-vkbasalt" ]]; then
+            # lib32-vkbasalt depends on the intra-repo vkbasalt package;
+            # same local-build pattern as fristad-settings above.
+            bash ci/build-arch.sh vkbasalt arch-deps
+            GEMS_LOCAL_DEP_DIR="$PWD/arch-deps" bash ci/build-arch.sh lib32-vkbasalt arch-out vkbasalt
           else
             bash ci/build-arch.sh "${{ matrix.pkg }}" arch-out
           fi
@@ -182,7 +192,7 @@ jobs:
         uses: actions/cache/save@v6
         with:
           path: arch-out
-          key: arch-pkg-${{ matrix.arch }}-${{ matrix.pkg }}-${{ hashFiles(format('arch/{0}/PKGBUILD', matrix.pkg), 'ci/build-arch.sh', 'ci/namcap-check.sh', 'ci/namcap-allowlist.txt') }}
+          key: arch-pkg-${{ matrix.arch }}-${{ matrix.pkg }}-${{ hashFiles(format('arch/{0}/**', matrix.pkg), 'arch/vkbasalt/**', 'arch/fristad-keyring/**', 'arch/fristad-settings/**', 'ci/build-arch.sh', 'ci/namcap-check.sh', 'ci/namcap-allowlist.txt', 'ci/config.sh', 'sources.env') }}
       - name: Save Arch tool caches
         if: steps.restore.outputs.cache-hit != 'true' && github.ref == 'refs/heads/main'
         uses: actions/cache/save@v6
@@ -191,15 +201,15 @@ jobs:
             /var/cache/pacman/pkg
             /var/cache/gems/cargo
             /var/cache/gems/go
-          key: arch-tools-${{ matrix.arch }}-${{ matrix.pkg }}-${{ hashFiles(format('arch/{0}/PKGBUILD', matrix.pkg), 'ci/build-arch.sh', 'ci/namcap-check.sh', 'ci/namcap-allowlist.txt') }}
+          key: arch-tools-${{ matrix.arch }}-${{ matrix.pkg }}-${{ hashFiles(format('arch/{0}/**', matrix.pkg), 'arch/vkbasalt/**', 'arch/fristad-keyring/**', 'arch/fristad-settings/**', 'ci/build-arch.sh', 'ci/namcap-check.sh', 'ci/namcap-allowlist.txt', 'ci/config.sh', 'sources.env') }}
       - uses: actions/upload-artifact@v7
         with:
           name: arch-${{ matrix.pkg }}-${{ matrix.arch }}
           path: arch-out/*
           if-no-files-found: error
 
-  # fristad depends on fristad-keyring and fristad-settings built in `arch`,
-  # so it runs as a separate x86_64-only job after those artifacts exist.
+  # fristad depends on fristad-keyring and fristad-settings; it runs as a
+  # separate x86_64-only job and builds both dependencies locally.
   arch-fristad:
     if: ${{ !contains(fromJSON(needs.matrix.outputs.arch_pending), 'fristad') }}
     # Builds its own keyring/settings dependencies locally, so it need not wait
@@ -215,26 +225,17 @@ jobs:
       - name: Install devtools (clean chroot builds)
         run: |
           pacman -Syu --needed --noconfirm ca-certificates devtools git zstd
-      - name: Download Fristad settings artifact
-        continue-on-error: true
-        uses: actions/download-artifact@v8
-        with:
-          name: arch-fristad-settings-x86_64
-          path: arch-out
-      - name: Ensure Fristad keyring and settings packages
-        run: |
-          if ! compgen -G 'arch-out/fristad-keyring-*.pkg.tar.zst' >/dev/null; then
-            bash ci/build-arch.sh fristad-keyring arch-out
-          fi
-          if ! compgen -G 'arch-out/fristad-settings-*.pkg.tar.zst' >/dev/null; then
-            bash ci/build-arch.sh fristad-settings arch-out fristad-keyring
-          fi
+      # No artifact download from the sibling arch job: this job does not
+      # need it, so the artifact may not exist yet and the old
+      # continue-on-error download raced it. Keyring/settings are built
+      # locally into arch-deps (kept out of the cached/uploaded arch-out,
+      # whose fristad-* glob also matched fristad-settings/keyring).
       - name: Restore built Arch package
         id: restore
         uses: actions/cache/restore@v6
         with:
           path: arch-out
-          key: arch-pkg-x86_64-fristad-${{ hashFiles('arch/fristad/PKGBUILD', 'ci/build-arch.sh', 'ci/namcap-check.sh', 'ci/namcap-allowlist.txt') }}
+          key: arch-pkg-x86_64-fristad-${{ hashFiles('arch/fristad/**', 'arch/fristad-keyring/**', 'arch/fristad-settings/**', 'ci/build-arch.sh', 'ci/namcap-check.sh', 'ci/namcap-allowlist.txt', 'ci/config.sh', 'sources.env') }}
       - name: Restore Arch tool caches
         if: steps.restore.outputs.cache-hit != 'true'
         uses: actions/cache/restore@v6
@@ -243,17 +244,20 @@ jobs:
             /var/cache/pacman/pkg
             /var/cache/gems/cargo
             /var/cache/gems/go
-          key: arch-tools-x86_64-fristad-${{ hashFiles('arch/fristad/PKGBUILD', 'ci/build-arch.sh', 'ci/namcap-check.sh', 'ci/namcap-allowlist.txt') }}
+          key: arch-tools-x86_64-fristad-${{ hashFiles('arch/fristad/**', 'arch/fristad-keyring/**', 'arch/fristad-settings/**', 'ci/build-arch.sh', 'ci/namcap-check.sh', 'ci/namcap-allowlist.txt', 'ci/config.sh', 'sources.env') }}
           restore-keys: arch-tools-x86_64-fristad-
       - name: Build Arch package
         if: steps.restore.outputs.cache-hit != 'true'
-        run: bash ci/build-arch.sh fristad arch-out fristad-keyring fristad-settings
+        run: |
+          bash ci/build-arch.sh fristad-keyring arch-deps
+          GEMS_LOCAL_DEP_DIR="$PWD/arch-deps" bash ci/build-arch.sh fristad-settings arch-deps fristad-keyring
+          GEMS_LOCAL_DEP_DIR="$PWD/arch-deps" bash ci/build-arch.sh fristad arch-out fristad-keyring fristad-settings
       - name: Save built Arch package
         if: steps.restore.outputs.cache-hit != 'true' && (github.ref == 'refs/heads/main' || vars.GEMS_CACHE_WRITE_ON_PR == 'true')
         uses: actions/cache/save@v6
         with:
           path: arch-out
-          key: arch-pkg-x86_64-fristad-${{ hashFiles('arch/fristad/PKGBUILD', 'ci/build-arch.sh', 'ci/namcap-check.sh', 'ci/namcap-allowlist.txt') }}
+          key: arch-pkg-x86_64-fristad-${{ hashFiles('arch/fristad/**', 'arch/fristad-keyring/**', 'arch/fristad-settings/**', 'ci/build-arch.sh', 'ci/namcap-check.sh', 'ci/namcap-allowlist.txt', 'ci/config.sh', 'sources.env') }}
       - name: Save Arch tool caches
         if: steps.restore.outputs.cache-hit != 'true' && github.ref == 'refs/heads/main'
         uses: actions/cache/save@v6
@@ -262,11 +266,11 @@ jobs:
             /var/cache/pacman/pkg
             /var/cache/gems/cargo
             /var/cache/gems/go
-          key: arch-tools-x86_64-fristad-${{ hashFiles('arch/fristad/PKGBUILD', 'ci/build-arch.sh', 'ci/namcap-check.sh', 'ci/namcap-allowlist.txt') }}
+          key: arch-tools-x86_64-fristad-${{ hashFiles('arch/fristad/**', 'arch/fristad-keyring/**', 'arch/fristad-settings/**', 'ci/build-arch.sh', 'ci/namcap-check.sh', 'ci/namcap-allowlist.txt', 'ci/config.sh', 'sources.env') }}
       - uses: actions/upload-artifact@v7
         with:
           name: arch-fristad-x86_64
-          path: arch-out/fristad-*.pkg.tar.zst
+          path: arch-out/*
           if-no-files-found: error
 
   package:

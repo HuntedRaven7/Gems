@@ -9,13 +9,15 @@ GEMS_CACHE_SCHEMA=1
 # Debian/Ubuntu packages (each has packages/<name>/debian/).
 GEMS_PACKAGES=(bootc voxtype quickshell umbriel ly uupd bootupd geode mise lima homebrew brew-proxy)
 # Arch-only packages (each has arch/<name>/PKGBUILD, no Debian packaging).
-GEMS_ARCH_PACKAGES=(bootc brew-proxy bootupd geode homebrew lima uupd voxtype paru fristad-settings fristad-keyring chunkah fristad)
+GEMS_ARCH_PACKAGES=(bootc brew-proxy bootupd geode homebrew lima uupd voxtype paru fristad-settings fristad-keyring chunkah fristad disktree-bin playwright-cli qtengine tzupdate vkbasalt lib32-vkbasalt xpadneo-dkms)
 # Packages with unresolved checksum TODOs are kept out of the CI build matrix;
 # empty now that the Fristad v0.1.0 tag tarball checksum is verified.
 GEMS_ARCH_PENDING_CHECKSUMS=()
 # Established Gems toolset ships straight to the stable Arch channel (and the
-# legacy /gems/arch alias). New entries such as paru and the Fristad core
-# packages land in testing first and reach stable only by promotion.
+# legacy /gems/arch alias): bootc/bootupd/uupd/voxtype/paru and friends are
+# established, hence stable+testing (Gems#37 P0). The Fristad core packages
+# and the Gems#37 P1 AUR set land in testing first and reach stable only by
+# promotion (promote.yml).
 GEMS_ARCH_STABLE_PACKAGES=(bootc brew-proxy bootupd geode homebrew lima uupd voxtype paru)
 GEMS_ARCH_CHANNELS=(stable testing)
 GEMS_ARCH_DEFAULT_CHANNEL=stable
@@ -38,6 +40,13 @@ declare -A GEMS_REPOS=(
   [fristad]=HuntedRaven7/Fristad
   [fristad-settings]=HuntedRaven7/Fristad
   [fristad-keyring]=HuntedRaven7/Fristad
+  [disktree-bin]=tobi/disktree
+  [playwright-cli]=@playwright/cli
+  [qtengine]=kossLAN/qtengine
+  [tzupdate]=cdown/tzupdate
+  [vkbasalt]=DadSchoorse/vkBasalt
+  [lib32-vkbasalt]=DadSchoorse/vkBasalt
+  [xpadneo-dkms]=atar-axis/xpadneo
 )
 
 # Core Fristad packages share the single FRISTAD_VERSION pin.
@@ -57,6 +66,13 @@ declare -A GEMS_ARCH_PKG_ARCHES=(
   [fristad]=x86_64
   [fristad-settings]=x86_64
   [fristad-keyring]=x86_64
+  # Fristad AUR set (Gems#37 P1): x86_64/any where upstream or a makedepend
+  # is x86_64-only; the rest build for both arches.
+  [tzupdate]=x86_64
+  [vkbasalt]=x86_64
+  [lib32-vkbasalt]=x86_64
+  [playwright-cli]=any
+  [xpadneo-dkms]=any
 )
 
 declare -A GEMS_DISTROS=(

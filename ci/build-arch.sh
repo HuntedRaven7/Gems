@@ -14,6 +14,8 @@
 #   GEMS_CHROOT_DIR    default /var/lib/gems-chroot
 #
 # usage: build-arch.sh PKGNAME OUT_DIR [LOCAL_DEP ...]
+# Local dependencies are looked up in OUT_DIR, then in $GEMS_LOCAL_DEP_DIR
+# when set, so CI can keep dependency builds out of the uploaded artifact.
 set -euo pipefail
 
 if (($# < 2)); then
@@ -95,6 +97,48 @@ fi
 # reused; every build runs in a fresh copy of it (makechrootpkg -c), so nothing
 # leaks between packages. The host's pacman.conf and makepkg.conf are reused so
 # the same mirrors and architecture apply to x86_64 and aarch64.
+#
+# Exception: on x86_64 the [multilib] repository is force-enabled. The
+# archlinux container image ships it commented out, so lib32-* dependencies
+# (lib32-vkbasalt) fail --syncdeps with target-not-found even though the
+# packages exist in multilib. aarch64 has no multilib repo; leave it alone.
+pacman_conf="${work}/pacman.conf"
+cp /etc/pacman.conf "$pacman_conf"
+if [[ $(uname -m) == x86_64 ]] && ! grep -Eq '^\[multilib\]' "$pacman_conf"; then
+  # Uncomment the stock commented-out section if present, else append one.
+  sed -i -e 's/^#\[multilib\]/[multilib]/' "$pacman_conf"
+  if grep -Eq '^\[multilib\]' "$pacman_conf"; then
+    sed -i -e '/^\[multilib\]/{n;s|^#\(Include = /etc/pacman.d/mirrorlist\)|\1|}' "$pacman_conf"
+  else
+    printf '\n[multilib]\nInclude = /etc/pacman.d/mirrorlist\n' >> "$pacman_conf"
+  fi
+fi
+# Mirror speed and failover. The stock archlinux image mirrorlist puts
+# fastly.mirror.pkgbuild.com first, and a slow Fastly edge then serialises
+# every chroot download (base-devel pacstrap, --syncdeps, namcap) behind it:
+# pacman only moves to the next Server when a download actually fails, not
+# when it is merely slow, unless the low-speed timeout fires. So on x86_64
+# pin a short ordered list with geo (nearest pkgbuild mirror) and rackspace
+# ahead of fastly, which stays as last-resort fallback. The nspawn shim
+# above copies this host mirrorlist into every chroot, and pacstrap reads
+# it on the host, so host and chroot agree. aarch64 keeps the Arch Linux
+# ARM mirrorlist untouched (different $arch/$repo layout, see shim note).
+if [[ $(uname -m) == x86_64 ]]; then
+  cat > /etc/pacman.d/mirrorlist <<'EOF'
+Server = https://geo.mirror.pkgbuild.com/$repo/os/$arch
+Server = https://mirror.rackspace.com/archlinux/$repo/os/$arch
+Server = https://fastly.mirror.pkgbuild.com/$repo/os/$arch
+EOF
+fi
+# ParallelDownloads for the many-package syncdeps transactions, and make
+# sure DisableDownloadTimeout is NOT set: pacman's low-speed timeout is
+# what abandons a crawling mirror and retries the file on the next Server
+# in the list. (No XferCommand retry wrapper: it would disable parallel
+# downloads, and mirror failover already retries per file.)
+sed -i -e '/^DisableDownloadTimeout/d' \
+  -e 's/^#\?ParallelDownloads.*/ParallelDownloads = 10/' "$pacman_conf"
+grep -Eq '^ParallelDownloads' "$pacman_conf" \
+  || sed -i '/^\[options\]/a ParallelDownloads = 10' "$pacman_conf"
 mkdir -p "$pacman_cache" "${tool_cache}/cargo" "${tool_cache}/go"
 if [[ ! -d "${chroot}/root" ]]; then
   # pacstrap copies the host keyring into the chroot, and keyring install
@@ -110,7 +154,28 @@ if [[ ! -d "${chroot}/root" ]]; then
   cp /etc/makepkg.conf "$makepkg_conf"
   printf '%s\n' "PKGEXT='.pkg.tar.zst'" >> "$makepkg_conf"
   mkdir -p "$chroot"
-  mkarchroot -C /etc/pacman.conf -M "$makepkg_conf" -c "$pacman_cache" "${chroot}/root" base-devel
+  # pacstrap of base-devel is the biggest single download in the job; a
+  # transient mirror failure here should retry (next attempt re-syncs and
+  # fails over down the mirrorlist) instead of failing the whole matrix job.
+  attempt=1
+  until mkarchroot -C "$pacman_conf" -M "$makepkg_conf" -c "$pacman_cache" "${chroot}/root" base-devel; do
+    if ((attempt >= 3)); then
+      echo "build-arch: mkarchroot failed after ${attempt} attempts" >&2
+      exit 1
+    fi
+    attempt=$((attempt + 1))
+    echo "build-arch: mkarchroot failed, retrying (attempt ${attempt}/3)" >&2
+    rm -rf "${chroot}/root"
+    sleep $((attempt * 10))
+  done
+fi
+# A reused root chroot may predate the multilib fix; syncdeps runs pacman
+# inside the copy with the copy's /etc/pacman.conf, so keep root's current.
+# Same for the mirrorlist, so a cached/reused root does not keep a stale
+# fastly-first list.
+cp "$pacman_conf" "${chroot}/root/etc/pacman.conf"
+if [[ -f /etc/pacman.d/mirrorlist && -d "${chroot}/root/etc/pacman.d" ]]; then
+  cp /etc/pacman.d/mirrorlist "${chroot}/root/etc/pacman.d/mirrorlist"
 fi
 chown -R 1000:1000 "${tool_cache}/cargo" "${tool_cache}/go"
 
@@ -134,13 +199,16 @@ if ((${#local_deps[@]})); then
   dep_names=()
   for dep in "${local_deps[@]}"; do
     dep_pkgs=("$out"/"${dep}"-[0-9]*.pkg.tar.zst)
+    if ((${#dep_pkgs[@]} == 0)) && [[ -n ${GEMS_LOCAL_DEP_DIR:-} ]]; then
+      dep_pkgs=("${GEMS_LOCAL_DEP_DIR}"/"${dep}"-[0-9]*.pkg.tar.zst)
+    fi
     ((${#dep_pkgs[@]})) || { echo "build-arch: missing local dependency ${dep} in ${out}" >&2; exit 1; }
     cp "${dep_pkgs[@]}" "${copy}/root/"
     for dep_pkg in "${dep_pkgs[@]}"; do
       dep_names+=("/root/${dep_pkg##*/}")
     done
   done
-  arch-nspawn -c "$pacman_cache" "$copy" pacman -U --noconfirm --overwrite '*' -- "${dep_names[@]}"
+  arch-nspawn -C "$pacman_conf" -c "$pacman_cache" "$copy" pacman -U --noconfirm --overwrite '*' -- "${dep_names[@]}"
   rm -f "${copy}"/root/*.pkg.tar.zst
 else
   # Fresh working copy of the clean root for every build.
@@ -150,12 +218,25 @@ fi
 # Upstream PGP checks are skipped (keyserver-dependent); sha256sums
 # verification stays on, and the checksum pins in each PKGBUILD are the trust
 # anchor. Tests are skipped as before.
-(
+if ! (
   cd "${work}/src"
   PKGDEST="${work}/pkgs" LOGDEST="${work}/logs" \
     makechrootpkg "${chroot_args[@]}" -- \
     --syncdeps --noconfirm --noprogressbar --log --skippgpcheck --nocheck
-)
+); then
+  # Job logs need sign-in; surface the tail as annotations (same rationale
+  # as namcap-check.sh) so a failure is diagnosable from the check page.
+  if [[ ${GITHUB_ACTIONS:-} == "true" ]]; then
+    for log in "${work}"/logs/*.log; do
+      [[ -f $log ]] || continue
+      while IFS= read -r line; do
+        echo "::error title=build-arch ${pkg}::${line//%/%25}"
+      done < <(tail -n 30 "$log")
+    done
+  fi
+  echo "build-arch: ${pkg} build failed" >&2
+  exit 1
+fi
 
 built=("${work}"/pkgs/*.pkg.tar.zst)
 ((${#built[@]})) || { echo "build-arch: ${pkg} produced no packages" >&2; exit 1; }
@@ -170,8 +251,12 @@ cp "${work}/src/PKGBUILD" "$check_dir/"
 for file in "${built[@]}"; do
   [[ "$file" == *-debug-* ]] || cp "$file" "$check_dir/"
 done
-arch-nspawn -C /etc/pacman.conf -M /etc/makepkg.conf -c "$pacman_cache" "$copy" \
-  bash -c 'pacman -Syu --noconfirm --needed namcap >/dev/null && cd /gems-namcap && namcap -m PKGBUILD *.pkg.tar.zst > findings.txt 2>&1 || true'
+# No '|| true': namcap exits 0 even when it reports findings, so a nonzero
+# status is a real failure (install error, crash, unreadable package) and
+# must fail the gate instead of leaving an empty/partial findings file that
+# namcap-check.sh would wave through.
+arch-nspawn -C "$pacman_conf" -M /etc/makepkg.conf -c "$pacman_cache" "$copy" \
+  bash -c 'ok=0; for i in 1 2 3; do if pacman -Syu --noconfirm --needed namcap >/dev/null; then ok=1; break; fi; sleep 10; done; ((ok)) && cd /gems-namcap && namcap -m PKGBUILD *.pkg.tar.zst > findings.txt 2>&1'
 bash "${root}/ci/namcap-check.sh" "${check_dir}/findings.txt"
 
 cp "${built[@]}" "$out"/

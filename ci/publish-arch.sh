@@ -156,7 +156,9 @@ trap cleanup EXIT
 
 gems_sign_repo() {
   local dest="$1"
-  [[ -n "$gnupghome" ]] || return 0
+  # Never publish an unsigned database silently: a missing secret must
+  # fail the publish, not downgrade SigLevel for every client.
+  [[ -n "$gnupghome" ]] || { echo "publish-arch: GEMS_GPG_KEY is required to sign databases" >&2; exit 1; }
   GNUPGHOME="$gnupghome" gpg --batch --yes --pinentry-mode loopback \
     --passphrase-file "$passfile" --detach-sign --armor \
     -o "$dest/${repo_name}.db.sig" "$dest/${repo_name}.db.tar.gz"
@@ -195,6 +197,39 @@ gems_build_repo() {
     ln -sfn "${repo_name}.files.tar.gz" "${repo_name}.files"
   )
   gems_sign_repo "$dest"
+}
+
+# Debug split packages are never published (size). The workflow deletes
+# them from the fresh artifacts, but a previously seeded channel can still
+# carry one (paru-debug reached testing that way), so prune every channel
+# here where seeding and promotion both pass through.
+gems_prune_debug() {
+  local dest
+  for dest in "$testing_x86" "$testing_arm" "$stable_x86" "$stable_arm"; do
+    [[ -d $dest ]] || continue
+    find "$dest" -maxdepth 1 -name '*-debug-*.pkg.tar.zst*' -delete
+  done
+}
+
+# A publish must not silently shrink a channel: every package CI is
+# configured to build must be present in testing (x86_64), and every
+# stable-allowlisted package in stable (x86_64), after seeding + overlay.
+# Seeding preserves promoted/older artifacts, so absence means the input
+# artifact set was partial (e.g. the old fristad+paru-only download).
+gems_assert_channels() {
+  local dest name pkg found pair
+  for pair in "$testing_x86|${GEMS_ARCH_PACKAGES[*]}" \
+      "$stable_x86|${GEMS_ARCH_STABLE_PACKAGES[*]}"; do
+    dest="${pair%%|*}"
+    # shellcheck disable=SC2086 # package list is space-separated by design
+    for name in ${pair##*|}; do
+      found=0
+      for pkg in "${dest}"/*"${pkg_ext}"; do
+        [[ $(gems_pkgname_of "$pkg") == "$name" ]] && { found=1; break; }
+      done
+      ((found)) || { echo "publish-arch: $name missing from $dest; refusing to publish a partial channel" >&2; exit 1; }
+    done
+  done
 }
 
 gems_generate_srcinfo() {
@@ -353,6 +388,7 @@ if [[ "$mode" == "promote" ]]; then
   fi
   ((promoted)) || { echo "publish-arch: no testing artifacts matched promotion request" >&2; exit 1; }
 
+  gems_prune_debug
   gems_generate_srcinfo
   gems_build_repo "$stable_x86"
   gems_build_repo "$stable_arm"
@@ -363,6 +399,7 @@ if [[ "$mode" == "promote" ]]; then
 fi
 
 # Build mode: PACKAGES_DIR PUBLIC_DIR [PREVIOUS_PUBLIC_DIR]
+[[ -n ${GEMS_GPG_KEY:-} ]] || { echo "publish-arch: GEMS_GPG_KEY is required to sign databases" >&2; exit 1; }
 [[ -d "$packages_dir" ]] || { echo "publish-arch: no packages directory $packages_dir" >&2; exit 1; }
 pkgs=("${packages_dir}"/*"${pkg_ext}")
 ((${#pkgs[@]})) || { echo "publish-arch: no .pkg.tar.zst packages found" >&2; exit 1; }
@@ -378,6 +415,7 @@ arm_count=0
 any_count=0
 stable_count=0
 for pkg in "${pkgs[@]}"; do
+  [[ ${pkg##*/} == *-debug-* ]] && continue
   arch="$(gems_arch_of "$pkg")" || { echo "publish-arch: unrecognized package architecture: $pkg" >&2; exit 1; }
   name="$(gems_pkgname_of "$pkg")"
   [[ -n "$name" ]] || { echo "publish-arch: cannot read pkgname from $pkg" >&2; exit 1; }
@@ -408,6 +446,8 @@ for pkg in "${pkgs[@]}"; do
   esac
 done
 
+gems_prune_debug
+gems_assert_channels
 gems_generate_srcinfo
 gems_build_repo "$testing_x86"
 gems_build_repo "$testing_arm"

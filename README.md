@@ -33,6 +33,13 @@ Arch-only packages (no Debian packaging; see [`arch/README.md`](arch/README.md))
 | `fristad-keyring` | <https://github.com/HuntedRaven7/Fristad> | Trusts Gems signing key `652ACCB51DC2BF37158B7E350ECBDB17AEE9F8E7` from `https://edward.tarxz.zip/gems/repo.gpg.asc`; `x86_64` |
 | `fristad-settings` | <https://github.com/HuntedRaven7/Fristad> | System-owned `/etc` and install data pinned to `FRISTAD_VERSION`; `x86_64` |
 | `fristad` | <https://github.com/HuntedRaven7/Fristad> | Core CLI, shell, themes and defaults pinned to `FRISTAD_VERSION`; `x86_64` |
+| `disktree-bin` | https://aur.archlinux.org/packages/disktree-bin | Fristad AUR set (Gems#37 P1), adapted from AUR; `testing` first |
+| `playwright-cli` | https://aur.archlinux.org/packages/playwright-cli | Fristad AUR set (Gems#37 P1), adapted from AUR; `testing` first |
+| `qtengine` | https://aur.archlinux.org/packages/qtengine | Fristad AUR set (Gems#37 P1), adapted from AUR; `testing` first |
+| `tzupdate` | https://aur.archlinux.org/packages/tzupdate | Fristad AUR set (Gems#37 P1), adapted from AUR; `testing` first |
+| `vkbasalt` | https://aur.archlinux.org/packages/vkbasalt | Fristad AUR set (Gems#37 P1), adapted from AUR; `testing` first |
+| `lib32-vkbasalt` | https://aur.archlinux.org/packages/lib32-vkbasalt | Fristad AUR set (Gems#37 P1), adapted from AUR; `testing` first |
+| `xpadneo-dkms` | https://aur.archlinux.org/packages/xpadneo-dkms | Fristad AUR set (Gems#37 P1), adapted from AUR; `testing` first |
 
 ## Repository layout
 
@@ -56,7 +63,7 @@ renovate.json5           Renovate configuration
 1. `ci/validate.sh` checks pins, metadata, scripts, and the backport manifest.
 2. Backports are rebuilt in `debian:<suite>` containers, oldest dependency first as listed in `backports/manifest.json`.
 3. Every package is built for every suite in a fresh container by installing its declared Build-Depends and running `dpkg-buildpackage -us -uc -b`. Upstream test suites run through `dh_auto_test`; lintian errors fail the build, warnings are reported.
-4. The `arch` matrix builds every PKGBUILD for `x86_64` and `aarch64` (as listed in `ci/config.sh`) in a clean `devtools` chroot (`mkarchroot` + `makechrootpkg`, in a privileged Arch Linux container), on pull requests and on `main`. After each build `namcap` checks the PKGBUILD and the built package inside that chroot. Any namcap error or warning that is not listed in [`ci/namcap-allowlist.txt`](ci/namcap-allowlist.txt) fails the job. Built packages, the pacman cache and the cargo/Go module caches are cached. `fristad` builds in a follow-up `arch-fristad` job once `fristad-keyring` and `fristad-settings` are ready.
+4. The `arch` matrix builds every PKGBUILD for `x86_64` and `aarch64` (as listed in `ci/config.sh`) in a clean `devtools` chroot (`mkarchroot` + `makechrootpkg`, in a privileged Arch Linux container), on pull requests and on `main`. After each build `namcap` checks the PKGBUILD and the built package inside that chroot. Any namcap error or warning that is not listed in [`ci/namcap-allowlist.txt`](ci/namcap-allowlist.txt) fails the job. Built packages, the pacman cache and the cargo/Go module caches are cached. `fristad` builds in a separate `arch-fristad` job that builds `fristad-keyring` and `fristad-settings` locally first.
 5. On `main`, all artifacts are assembled into the signed APT suites and two signed Arch pacman channels (`stable`, `testing`), then deployed to the user site at `https://edward.tarxz.zip/gems`. The publish job only runs when every Debian and Arch build and namcap gate succeeded, so a failed build leaves both channels untouched. New Arch packages and every Fristad core package land in `testing` first; promotion to `stable` copies the exact tested artifacts without rebuilding.
 
 Ubuntu packages are built in `ubuntu:26.04` / `ubuntu:26.10` containers and published as `resolute` / `stonking`. Use the codename in the APT source line, e.g. `deb ... https://edward.tarxz.zip/gems resolute main`.

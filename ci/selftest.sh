@@ -33,6 +33,11 @@ if GEMS_NAMCAP_ARCH=x86_64 bash "${here}/namcap-check.sh" "${tmp}/arch" "${tmp}/
   fail "namcap-check applied an @aarch64 entry on x86_64"
 fi
 
+printf '%s\n' 'namcap: error while loading shared libraries' > "${tmp}/bad"
+if bash "${here}/namcap-check.sh" "${tmp}/bad" "${tmp}/allow" >/dev/null 2>&1; then
+  fail "namcap-check accepted unrecognized tool output"
+fi
+
 for bad in 'foo W: dependency-not-needed baz' 'bar W: dependency-not-needed bar' 'foo E: invalid-license x' 'PKGBUILD (foo) E: file-referred-in-startdir'; do
   printf '%s\n' "$bad" > "${tmp}/bad"
   if bash "${here}/namcap-check.sh" "${tmp}/bad" "${tmp}/allow" >/dev/null 2>&1; then

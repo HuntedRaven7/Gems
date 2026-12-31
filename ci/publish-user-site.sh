@@ -9,7 +9,7 @@ branch="${USER_SITE_BRANCH:-gems-artifacts}"
 token="${USER_SITE_TOKEN:-}"
 remote="${USER_SITE_URL:-https://x-access-token:${token}@github.com/${repo}.git}"
 # Attribute artifact commits to the repository owner's GitHub account.
-git_user_name="${GEMS_GIT_USER_NAME:-Quinn!}"
+git_user_name="${GEMS_GIT_USER_NAME:-Edward}"
 git_user_email="${GEMS_GIT_USER_EMAIL:-128195750+HuntedRaven7@users.noreply.github.com}"
 
 [[ -d "$artifact_dir" ]] || { echo "publish-user-site: no directory $artifact_dir" >&2; exit 1; }

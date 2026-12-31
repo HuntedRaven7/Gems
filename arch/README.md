@@ -20,7 +20,7 @@ Version pins come from [`sources.env`](../sources.env); `pkgver` is the pin with
 | --- | --- | --- | --- |
 | `geode` | `v0.3.0` | New Python/pyproject recipe based on `packages/geode/debian/` | Verified SHA256 |
 | `bootc` | `v1.17.7` | [`hecknt/arch-bootc-pkgs`](https://github.com/hecknt/arch-bootc-pkgs) (`pkgs/bootc/PKGBUILD`) by Hec — authoritative Arch recipe, aligned with Renovate (`x86_64`/`aarch64`, `git+` source, openssl-3 pkgconfig) | Verified SHA256 (matches `git archive` of tag `v1.17.7`) |
-| `voxtype` | `v1.4.1` | AUR [`voxtype`](https://aur.archlinux.org/packages/voxtype) by Peter Jackson (exact version match) | Verified SHA256 |
+| `voxtype` | `v2.0.0` | AUR [`voxtype`](https://aur.archlinux.org/packages/voxtype) by Peter Jackson (exact version match) | Verified SHA256 |
 | `uupd` | `v1.5.10` | [`hecknt/arch-bootc-pkgs`](https://github.com/hecknt/arch-bootc-pkgs) (`pkgs/uupd/PKGBUILD`) by Hec — exact version match, aligned with Renovate | Verified SHA256 |
 | `bootupd` | `v0.4.1` | AUR [`bootupd`](https://aur.archlinux.org/packages/bootupd) by Hec (AUR lags at `0.4.0`); uses release tarball + `PACKAGESYSTEM=pacman` | Verified SHA256 |
 | `lima` | `v2.3.1` | AUR [`lima`](https://aur.archlinux.org/packages/lima) by Enmanuel Moreira (exact version match) | Verified SHA256 |
@@ -32,7 +32,19 @@ Version pins come from [`sources.env`](../sources.env); `pkgver` is the pin with
 | `fristad-settings` | `FRISTAD_VERSION=v0.1.1` | Fristad `etc/` and `install/` data from the v0.1.1 tag | Verified SHA256 |
 | `fristad` | `FRISTAD_VERSION=v0.1.1` | Fristad core CLI, shell, themes and defaults from the v0.1.1 tag | Verified SHA256 |
 
-Original AUR, `hecknt/arch-bootc-pkgs`, and `Lumaeris/homebrew-arch` maintainer credits are preserved in each PKGBUILD header. No `SKIP` checksums are used: every `sha256sums` value was computed from the exact pinned upstream source. CI verifies the sources on a clean `makepkg` run. The three Fristad core PKGBUILDs share `FRISTAD_VERSION=v0.1.1` and the verified sha256sum `fea680b5...` of the `v0.1.1` tag tarball. `ci/build-arch.sh` refuses to build any PKGBUILD carrying a `TODO-compute` checksum placeholder, and `ci/config.sh` lists any such package in `GEMS_ARCH_PENDING_CHECKSUMS` to keep it out of the build matrix.
+Fristad base/gaming AUR set (Gems#37 P1), adapted from the AUR recipes at the pinned versions; all land in `testing` first and reach `stable` only by promotion:
+
+| Package | Pin (`sources.env`) | Origin of recipe | Notes |
+| --- | --- | --- | --- |
+| `disktree-bin` | `v0.11.0` | AUR `disktree-bin` adapted; upstream tobi/disktree | prebuilt release binary; x86_64/aarch64 |
+| `playwright-cli` | `0.1.27` | AUR `playwright-cli` adapted; upstream @playwright/cli (npm) | npm tarball; any |
+| `qtengine` | `0.2.4` | AUR `qtengine` adapted; upstream kossLAN/qtengine | cmake Qt5+Qt6 platform theme; x86_64/aarch64. Note: #25 said no patched qtengine; this is the unpatched upstream recipe per #37 P1 |
+| `tzupdate` | `3.1.0` | AUR `tzupdate` adapted; upstream cdown/tzupdate | Rust; x86_64 (AUR arch list) |
+| `vkbasalt` | `v0.3.2.10` | AUR `vkbasalt` adapted; upstream DadSchoorse/vkBasalt | meson Vulkan layer; x86_64 |
+| `lib32-vkbasalt` | `v0.3.2.10` | AUR `lib32-vkbasalt` adapted; upstream DadSchoorse/vkBasalt | 32-bit build; depends on intra-repo vkbasalt, CI builds it locally first; x86_64 |
+| `xpadneo-dkms` | `v0.10.6` | AUR `xpadneo-dkms` adapted; upstream atar-axis/xpadneo | DKMS source package; any; sha256 recomputed |
+
+Original AUR, `hecknt/arch-bootc-pkgs`, and `Lumaeris/homebrew-arch` maintainer credits are preserved in each PKGBUILD header. Every source tarball carries a real `sha256sums` digest computed from the exact pinned upstream source; the only `SKIP` in the tree is voxtype's detached signature (`.asc`), which is additionally pinned by `validpgpkeys` — although CI currently builds with `--skippgpcheck`, so that signature is not verified in CI and the tarball digest is the trust anchor. `ci/validate.sh` enforces this shape (digest format, at most one `SKIP` per signature source). CI verifies the sources on a clean `makepkg` run, but builds with `--nocheck`, so upstream `check()` suites do not run for Arch packages. The three Fristad core PKGBUILDs share `FRISTAD_VERSION=v0.1.1` and the verified sha256sum `91e36194...` of the `v0.1.1` tag tarball. `ci/build-arch.sh` refuses to build any PKGBUILD carrying a `TODO-compute` checksum placeholder, and `ci/config.sh` lists any such package in `GEMS_ARCH_PENDING_CHECKSUMS` to keep it out of the build matrix.
 
 `.SRCINFO` files for `bootc` and `uupd` are copied verbatim from `hecknt/arch-bootc-pkgs` at the same `pkgver`/`pkgrel` and metadata. CI runs `makepkg --printsrcinfo` for every PKGBUILD and publishes the generated files under `https://edward.tarxz.zip/gems/arch/srcinfo/` for AUR submission; local `makepkg` is not needed to update them.
 
@@ -75,7 +87,7 @@ Two signed Arch channels are published from CI:
 | Channel | x86_64 URL | aarch64 URL | Role |
 | --- | --- | --- | --- |
 | `stable` | `https://edward.tarxz.zip/gems/arch/stable` | `https://edward.tarxz.zip/gems/arch/stable/aarch64` | Default for installs; the tested Fristad packages and established Gems toolset. |
-| `testing` | `https://edward.tarxz.zip/gems/arch/testing` | `https://edward.tarxz.zip/gems/arch/testing/aarch64` | Opt-in; new packages such as `paru` and Fristad core land here first and are dogfooded. |
+| `testing` | `https://edward.tarxz.zip/gems/arch/testing` | `https://edward.tarxz.zip/gems/arch/testing/aarch64` | Opt-in; new packages (Fristad core, the Gems#37 P1 set) land here first and are dogfooded. Established packages such as `paru` publish to both channels. |
 
 `https://edward.tarxz.zip/gems/arch` (and `/gems/arch/aarch64`) stays as an alias to `stable` for backwards compatibility. Each channel has its own signed `gems.db.tar.gz` plus `gems.db.sig`, so switching channels changes only the `[gems]` `Server` line.
 
@@ -83,7 +95,7 @@ Promotion is the manual [`Promote Arch packages`](../.github/workflows/promote.y
 
 ## Build gates
 
-Every PKGBUILD builds in a clean `devtools` chroot (`ci/build-arch.sh`), then `namcap -m` runs on the PKGBUILD and the built package inside that chroot (`ci/namcap-check.sh`). Errors and warnings both fail the job unless they match [`ci/namcap-allowlist.txt`](../ci/namcap-allowlist.txt); informational findings and split `-debug` packages are ignored. Add an allowlist entry only for a false positive or an upstream-controlled finding, with the reason in a comment above it; `PACKAGE@ARCH` limits an entry to one architecture. namcap on Arch Linux ARM cannot map shared libraries to packages, so library dependency findings are allowlisted for `aarch64` and dependency analysis is enforced by the `x86_64` build of the same PKGBUILD. Intra-repo dependencies (`fristad-keyring`, `fristad-settings`) are preinstalled into the build chroot with `pacman -U --overwrite '*'`, because `fristad-settings` replaces `/etc/nsswitch.conf` (owned by `filesystem`) and `/etc/security/faillock.conf` (owned by `pam`). A failed build or namcap gate fails the `arch` job, which blocks the `publish` job for both channels. Built packages are cached per PKGBUILD together with the hashes of the build and namcap files, so changing the gate rebuilds everything once and a pin bump rebuilds only that package. The pacman cache and the cargo and Go module caches are restored per package as well. `ci/selftest.sh` (run by `ci/validate.sh`) covers the allowlist matching and the version bump logic offline.
+Every PKGBUILD builds in a clean `devtools` chroot (`ci/build-arch.sh`), then `namcap -m` runs on the PKGBUILD and the built package inside that chroot (`ci/namcap-check.sh`). Errors and warnings both fail the job unless they match [`ci/namcap-allowlist.txt`](../ci/namcap-allowlist.txt); informational findings and split `-debug` packages are ignored. Add an allowlist entry only for a false positive or an upstream-controlled finding, with the reason in a comment above it; `PACKAGE@ARCH` limits an entry to one architecture. namcap on Arch Linux ARM cannot map shared libraries to packages, so library dependency findings are allowlisted for `aarch64` and dependency analysis is enforced by the `x86_64` build of the same PKGBUILD. Intra-repo dependencies (`fristad-keyring`, `fristad-settings`) are preinstalled into the build chroot with `pacman -U --overwrite '*'`, because `fristad-settings` replaces `/etc/nsswitch.conf` (owned by `filesystem`) and `/etc/security/faillock.conf` (owned by `pam`). A failed build or namcap gate fails the `arch` job, which blocks the `publish` job for both channels. Built packages are cached per `arch/<pkg>/` directory together with the intra-repo dependency inputs, `ci/config.sh`, `sources.env` and the hashes of the build and namcap files, so changing the gate rebuilds everything once and a pin bump rebuilds only that package. The pacman cache and the cargo and Go module caches are restored per package as well. `ci/selftest.sh` (run by `ci/validate.sh`) covers the allowlist matching and the version bump logic offline.
 
 ## Releasing Fristad (CalVer)
 
@@ -107,3 +119,23 @@ Packages the Arch bootc image build (Fristad#60) takes from Gems rather than bui
 | `cosign` | Arch `extra` | Used directly from Arch's signed repositories. |
 
 Upstream release tarballs of these projects carry no detached signatures that makepkg could check, so the `sha256sums` pin plus Renovate review is the source trust anchor and `--skippgpcheck` stays on in CI.
+
+## Not built: decided elsewhere (Edward, 2026-12-30)
+
+- `localsend`: Flatpak preinstall, not a Gems package.
+- `heroic-games-launcher-bin`: Flatpak preinstall in the gaming image.
+- `ufw-docker`: dropped; Fristad uses nftables instead of ufw/docker iptables fixups.
+- `herdr`: Homebrew preinstall, not a Gems package.
+- `fristad-screensaver`: wanted (Omarchy-style screensaver) but Fristad-side, not a Gems recipe.
+- `cliamp`, `pi-coding-agent`: Homebrew preinstalls, not Gems packages.
+- `owe`: dropped; Fristad uses `awww` from Arch repos instead.
+
+## Not built: Gems#37 P2 (Edward decision needed)
+
+`asdcontrol`, `fantasi`, `flowtunes`, `fristad-hyprland-titlebars`,
+`fristad-local-ai`, `hyprland-preview-share-picker`,
+`superwhisper-bin` are intentionally **not** packaged here. Several conflict
+with earlier drop decisions (dropped oma apps / cut agent layer, no patched
+Hyprland plugins; see Gems#25), and `superwhisper-bin` needs a redistribution
+license review. They stay out of `ci/config.sh` until Edward decides
+build-vs-drop per package; do not add them silently.

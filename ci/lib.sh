@@ -136,6 +136,16 @@ gems_copy_debian() {
   # it outright so $src/debian contains only this repository's packaging.
   rm -rf "$src/debian"
   cp -a "$debian_dir" "$src/debian"
+  # Snapshot pushes (GitHub MCP push_files) strip executable bits, which
+  # would otherwise break dpkg-buildpackage on a non-executable
+  # debian/rules and silently change maintainer-script modes. Restore the
+  # modes Debian expects in the build copy; the committed tree is untouched.
+  chmod +x "$src/debian/rules"
+  local script
+  for script in "$src"/debian/*.sh "$src"/debian/*.postinst \
+      "$src"/debian/*.postrm "$src"/debian/*.preinst "$src"/debian/*.prerm; do
+    if [[ -f $script ]]; then chmod +x "$script"; fi
+  done
 }
 
 gems_build_depends() {
