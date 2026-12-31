@@ -32,20 +32,6 @@
       versioningTemplate: "digest",
     },
     {
-      // Arch PKGBUILDs carry the same pin as sources.env (without the
-      // leading "v"). Managing both files under the same depName puts the
-      // sources.env bump and the pkgver bump in a single Renovate PR.
-      // sha256sums cannot be derived by Renovate: CI (makepkg source
-      // verification + ci/validate.sh pin sync) fails until a maintainer
-      // updates the checksum in that PR. That is deliberate — no SKIP.
-      customType: "regex",
-      managerFilePatterns: ["/PKGBUILD$/"],
-      matchStrings: [
-        "pkgver=(?<currentValue>[^\\s#]+)\\s+# renovate: datasource=(?<datasource>[^\\s]+) depName=(?<depName>[^\\s]+)(?:\\s+registryUrl=(?<registryUrl>[^\\s]+))?",
-      ],
-      extractVersionTemplate: "^v?(?<version>.*)$",
-    },
-    {
       customType: "regex",
       managerFilePatterns: ["/rustup-toolchain$/"],
       matchStrings: ["^(?<currentValue>[0-9.]+)\\s*$"],
@@ -62,9 +48,8 @@
   ],
   packageRules: [
     {
-      // One PR per upstream package (sources.env + PKGBUILD together),
-      // not one grouped PR for every pin: a single breaking bump must not
-      // block all the others, and checksums are reviewed per package.
+      // One PR per upstream package, not one grouped PR for every pin:
+      // a single breaking bump must not block all the others.
       matchManagers: ["custom.regex"],
       labels: ["upstream"],
       automerge: false,

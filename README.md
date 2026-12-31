@@ -1,10 +1,9 @@
 # Gems
 
-Signed APT (Debian/Ubuntu) and pacman (Arch Linux) repositories of prebuilt packages that are useful around bootc and a Wayland desktop.
+Signed APT (Debian/Ubuntu) repository of prebuilt packages that are useful around bootc and a Wayland desktop. Gems is APT-only: Arch packages live in the Fristad GHCR layer, not a pacman repo here (see [`arch/README.md`](arch/README.md)).
 
 - APT suites: `stable`, `testing`, `sid` (Debian aliases), `resolute` (Ubuntu 26.04 LTS), `stonking` (Ubuntu 26.10)
-- Arch channels: `stable`, `testing` (`https://edward.tarxz.zip/gems/arch/<channel>`; `/gems/arch` remains an alias to `stable`)
-- Architecture: `amd64` (APT), `x86_64` and `aarch64` (Arch)
+- Architecture: `amd64`
 - Upstream releases are pinned in [`sources.env`](sources.env) and updated by Renovate.
 
 ## Packages
@@ -24,29 +23,11 @@ Signed APT (Debian/Ubuntu) and pacman (Arch Linux) repositories of prebuilt pack
 | `homebrew` | <https://github.com/Homebrew/brew> | Adapted from `Lumaeris/homebrew-arch`; pinned Universal Blue system files |
 | `brew-proxy` | <https://codeberg.org/HastD/brew-proxy> | Adapted from `Lumaeris/homebrew-arch` |
 
-Arch-only packages (no Debian packaging; see [`arch/README.md`](arch/README.md)):
-
-| Package | Upstream | Notes |
-| --- | --- | --- |
-| `paru` | <https://github.com/Morganamilo/paru> | AUR helper adapted from the AUR PKGBUILD; `x86_64` and `aarch64` |
-| `chunkah` | <https://github.com/coreos/chunkah> | Content-based OCI layer chunker for bootc image rechunking; not in Arch `extra`; `x86_64` and `aarch64`; lands in `testing` first |
-| `fristad-keyring` | <https://github.com/HuntedRaven7/Fristad> | Trusts Gems signing key `652ACCB51DC2BF37158B7E350ECBDB17AEE9F8E7` from `https://edward.tarxz.zip/gems/repo.gpg.asc`; `x86_64` |
-| `fristad-settings` | <https://github.com/HuntedRaven7/Fristad> | System-owned `/etc` and install data pinned to `FRISTAD_VERSION`; `x86_64` |
-| `fristad` | <https://github.com/HuntedRaven7/Fristad> | Core CLI, shell, themes and defaults pinned to `FRISTAD_VERSION`; `x86_64` |
-| `disktree-bin` | https://aur.archlinux.org/packages/disktree-bin | Fristad AUR set (Gems#37 P1), adapted from AUR; `testing` first |
-| `qtengine` | https://aur.archlinux.org/packages/qtengine | Fristad AUR set (Gems#37 P1), adapted from AUR; `testing` first |
-| `tzupdate` | https://aur.archlinux.org/packages/tzupdate | Fristad AUR set (Gems#37 P1), adapted from AUR; `testing` first |
-| `vkbasalt` | https://aur.archlinux.org/packages/vkbasalt | Fristad AUR set (Gems#37 P1), adapted from AUR; `testing` first |
-| `lib32-vkbasalt` | https://aur.archlinux.org/packages/lib32-vkbasalt | Fristad AUR set (Gems#37 P1), adapted from AUR; `testing` first |
-| `xpadneo-dkms` | https://aur.archlinux.org/packages/xpadneo-dkms | Fristad AUR set (Gems#37 P1), adapted from AUR; `testing` first |
-
 ## Repository layout
 
 ```text
 sources.env              pinned upstream releases (Renovate-managed)
 ci/                      build, backport, validation, drift, and publish scripts
-ci/namcap-allowlist.txt  known namcap false positives for the Arch gate
-arch/<name>/PKGBUILD     Arch packaging for each package (pinned to sources.env)
 packages/<name>/debian/  Debian packaging for each package
 packages/<name>/fetch.sh optional source fetch hook for non-release sources
 backports/manifest.json  dependency backports, with donor suites and targets
@@ -62,8 +43,7 @@ renovate.json5           Renovate configuration
 1. `ci/validate.sh` checks pins, metadata, scripts, and the backport manifest.
 2. Backports are rebuilt in `debian:<suite>` containers, oldest dependency first as listed in `backports/manifest.json`.
 3. Every package is built for every suite in a fresh container by installing its declared Build-Depends and running `dpkg-buildpackage -us -uc -b`. Upstream test suites run through `dh_auto_test`; lintian errors fail the build, warnings are reported.
-4. The `arch` matrix builds every PKGBUILD for `x86_64` and `aarch64` (as listed in `ci/config.sh`) in a clean `devtools` chroot (`mkarchroot` + `makechrootpkg`, in a privileged Arch Linux container), on pull requests and on `main`. After each build `namcap` checks the PKGBUILD and the built package inside that chroot. Any namcap error or warning that is not listed in [`ci/namcap-allowlist.txt`](ci/namcap-allowlist.txt) fails the job. Built packages, the pacman cache and the cargo/Go module caches are cached. `fristad` builds in a separate `arch-fristad` job that builds `fristad-keyring` and `fristad-settings` locally first.
-5. On `main`, all artifacts are assembled into the signed APT suites and two signed Arch pacman channels (`stable`, `testing`), then deployed to the user site at `https://edward.tarxz.zip/gems`. The publish job only runs when every Debian and Arch build and namcap gate succeeded, so a failed build leaves both channels untouched. New Arch packages and every Fristad core package land in `testing` first; promotion to `stable` copies the exact tested artifacts without rebuilding.
+4. On `main`, all artifacts are assembled into the signed APT suites, then deployed to the user site at `https://edward.tarxz.zip/gems`. The publish job only runs when every Debian build succeeded, so a failed build leaves the suites untouched.
 
 Ubuntu packages are built in `ubuntu:26.04` / `ubuntu:26.10` containers and published as `resolute` / `stonking`. Use the codename in the APT source line, e.g. `deb ... https://edward.tarxz.zip/gems resolute main`.
 
@@ -71,7 +51,7 @@ Backport suites and individual package builds are cached with GitHub Actions cac
 
 Debug symbol packages are excluded from the published repository so the user-site artifact branch does not accumulate large binary blobs.
 
-The published tree is pushed to a git branch (`gems-artifacts` in the user-site repo) and copied into the Pages site, so GitHub's limits apply to every package file: 100 MiB hard per file (the push is declined), 50 MiB recommended, and 1 GB for the published Pages site — which stable/testing/alias and per-suite pool duplication counts against several times over. `ci/publish-user-site.sh` preflights all three and fails by name before pushing. Keep packages under the limit by construction (the Arch `homebrew` package shallows its bundled git history to the packaged tag; `mise` debs build at zstd level 19) rather than excluding a package from a channel, which would break installs that reference it. If a package genuinely cannot fit, it needs hosting outside the branch (GitHub Release assets or object storage) plus a redirect layer in front of `edward.tarxz.zip/gems`, since pacman and APT fetch the exact filename from the channel directory; Git LFS alone does not work because the site deploy extracts the branch with `git archive`, which yields LFS pointer files.
+The published tree is pushed to a git branch (`gems-artifacts` in the user-site repo) and copied into the Pages site, so GitHub's limits apply to every package file: 100 MiB hard per file (the push is declined), 50 MiB recommended, and 1 GB for the published Pages site — which per-suite pool duplication counts against several times over. `ci/publish-user-site.sh` preflights all three and fails by name before pushing. Keep packages under the limit by construction (`mise` debs build at zstd level 19) rather than excluding a package from a channel, which would break installs that reference it. If a package genuinely cannot fit, it needs hosting outside the branch (GitHub Release assets or object storage) plus a redirect layer in front of `edward.tarxz.zip/gems`, since APT fetches the exact filename from the pool; Git LFS alone does not work because the site deploy extracts the branch with `git archive`, which yields LFS pointer files.
 
 Rust packages use a pinned `rustup` toolchain from `packages/<name>/rustup-toolchain` when present. This avoids rebuilding the whole Rust toolchain as a Debian backport for stable.
 
@@ -96,26 +76,6 @@ sudo apt install bootc
 ```
 
 Replace `stable` with `testing`, `sid`, `resolute` (Ubuntu 26.04), or `stonking` (Ubuntu 26.10) as needed. `InRelease` is signed by the key exported to `repo.gpg`. The repository is served from the user site at `https://edward.tarxz.zip/gems`.
-
-### Arch Linux
-
-```sh
-curl -fsSL https://edward.tarxz.zip/gems/repo.gpg.asc -o /tmp/gems-key.asc
-sudo pacman-key --add /tmp/gems-key.asc
-sudo pacman-key --lsign-key 652ACCB51DC2BF37158B7E350ECBDB17AEE9F8E7
-# Add to /etc/pacman.conf:
-# [gems]
-# SigLevel = Required DatabaseOptional
-# Server = https://edward.tarxz.zip/gems/arch/stable
-sudo pacman -Sy
-sudo pacman -S geode
-```
-
-The public key is `https://edward.tarxz.zip/gems/repo.gpg.asc` with fingerprint `652ACCB51DC2BF37158B7E350ECBDB17AEE9F8E7`, also shipped by `fristad-keyring`. Use `https://edward.tarxz.zip/gems/arch/testing` instead of `stable` to opt into new packages before promotion; `https://edward.tarxz.zip/gems/arch` remains an alias to `stable` for backwards compatibility. For `aarch64`, use `/arch/stable/aarch64` or `/arch/testing/aarch64`.
-
-Each channel's pacman database (`gems.db.tar.gz`) is signed with the same GPG key (`gems.db.sig`); individual packages are unsigned (`Required DatabaseOptional`). CI-generated `.SRCINFO` files for every PKGBUILD are published under `https://edward.tarxz.zip/gems/arch/srcinfo/`.
-
-Fristad core packages (`fristad`, `fristad-settings`, `fristad-keyring`) use CalVer versions: `YYYY.MM` for the monthly release and `YYYY.MM.N` for security fast-lane releases. To promote tested packages from `testing` to `stable`, run the [`Promote Arch packages`](.github/workflows/promote.yml) workflow (`workflow_dispatch`, `main` only) with the package names (or `all`) and, for Fristad, the `expect_version` it must carry. It verifies the signature on the testing databases, copies the exact `.pkg.tar.zst` artifacts and detached signatures, regenerates and re-signs the `stable` databases with the existing signing key, and refreshes the `/gems/arch` alias. Nothing is rebuilt. See [`arch/README.md`](arch/README.md#releasing-fristad-calver) for the full release steps.
 
 ## Local builds
 

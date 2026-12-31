@@ -24,28 +24,12 @@ warn_exec() {
 }
 for script in "${GEMS_ROOT}"/ci/*.sh; do warn_exec "$script"; done
 
-# Chroot mirror regression guard: fastly-first stock mirrorlist serialised
-# CI downloads behind a slow edge. build-arch.sh must keep geo ahead of
-# fastly and ParallelDownloads on (see the mirror block there).
-build_arch="${GEMS_ROOT}/ci/build-arch.sh"
-grep -q 'ParallelDownloads = 10' "$build_arch" \
-  || fail "ci/build-arch.sh: ParallelDownloads fix missing"
-geo_line="$(grep -n '^Server = https://geo.mirror.pkgbuild.com' "$build_arch" | head -n1 | cut -d: -f1)"
-fastly_line="$(grep -n '^Server = https://fastly.mirror.pkgbuild.com' "$build_arch" | head -n1 | cut -d: -f1)"
-[[ -n $geo_line && -n $fastly_line && $geo_line -lt $fastly_line ]] \
-  || fail "ci/build-arch.sh: geo mirror must precede fastly in the chroot mirrorlist"
-
 # Large-file publish guard: the artifacts branch is a git branch, so any
 # published file over GitHub's 100 MiB limit rejects the whole publish
-# push. homebrew shipped the installer's full git history at 154 MB and
-# did exactly that; it must keep shallowing to the packaged tag, and the
-# publish preflight must keep naming oversized files before pushing.
-grep -q 'fetch --quiet --depth 1 origin' "${GEMS_ROOT}/arch/homebrew/PKGBUILD" \
-  || fail "arch/homebrew/PKGBUILD: shallow-to-tag step missing (package exceeds GitHub's 100 MiB file limit)"
+# push. The publish preflight must keep naming oversized files before
+# pushing.
 grep -q 'limit_hard=' "${GEMS_ROOT}/ci/publish-user-site.sh" \
   || fail "ci/publish-user-site.sh: oversized-file preflight missing"
-grep -q 'arch_dir="$public_dir"' "${GEMS_ROOT}/ci/publish-arch.sh" \
-  || fail "ci/publish-arch.sh: public/arch normalization missing (ci.yml would publish to arch/arch/)"
 
 gems_load_sources
 
@@ -76,28 +60,11 @@ done
 # Config and tree must agree: a package directory that is not in
 # ci/config.sh is never built, and a config entry without a directory
 # fails only deep inside a matrix job. Catch both here.
-for dir in "${GEMS_ROOT}"/arch/*/; do
-  package="$(basename "$dir")"
-  [[ " ${GEMS_ARCH_PACKAGES[*]} " == *" ${package} "* ]] \
-    || fail "arch/${package} exists but is not in GEMS_ARCH_PACKAGES (never built)"
-done
-for package in "${GEMS_ARCH_PACKAGES[@]}"; do
-  [[ -f "${GEMS_ROOT}/arch/${package}/PKGBUILD" ]] \
-    || fail "GEMS_ARCH_PACKAGES entry ${package} has no arch/${package}/PKGBUILD"
-  [[ -n ${GEMS_REPOS[$package]:-} ]] || fail "arch/${package}: no GEMS_REPOS entry"
-done
 for dir in "${GEMS_ROOT}"/packages/*/; do
   package="$(basename "$dir")"
   [[ " ${GEMS_PACKAGES[*]} " == *" ${package} "* ]] \
     || fail "packages/${package} exists but is not in GEMS_PACKAGES (never built)"
 done
-for package in "${GEMS_ARCH_STABLE_PACKAGES[@]}"; do
-  [[ " ${GEMS_ARCH_PACKAGES[*]} " == *" ${package} "* ]] \
-    || fail "GEMS_ARCH_STABLE_PACKAGES entry ${package} is not in GEMS_ARCH_PACKAGES"
-done
-if ((${#GEMS_ARCH_PENDING_CHECKSUMS[@]})); then
-  echo "validate: note: excluded from the Arch build matrix (pending checksums): ${GEMS_ARCH_PENDING_CHECKSUMS[*]}"
-fi
 # Staged workflow copies must not go stale: once they match the live
 # workflows they are dead weight that a later move would silently revert
 # newer live changes with.
@@ -112,71 +79,19 @@ if [[ -d "${GEMS_ROOT}/.github/workflows-pending" ]]; then
   done
 fi
 
-# Arch PKGBUILDs must carry the same pin as sources.env, with a Renovate
-# annotation so both files bump in one PR. Without this gate a sources.env
-# bump leaves arch/<pkg> silently stale (the voxtype 1.4.1 incident).
-for pkgbuild in "${GEMS_ROOT}"/arch/*/PKGBUILD; do
-  package="$(basename "$(dirname "$pkgbuild")")"
-  pin="$(gems_package_version "$package")"
-  [[ -n "$pin" ]] || fail "arch/${package}: no sources.env pin"
-  pkgver="$(sed -n 's/^pkgver=\([^[:space:]#]*\).*/\1/p' "$pkgbuild" | head -n1)"
-  [[ "$pkgver" == "${pin#v}" ]] \
-    || fail "arch/${package}: pkgver ${pkgver} does not match sources.env pin ${pin} (update pkgver and sha256sums)"
-  grep -Eq "^pkgver=[^[:space:]#]+ # renovate: datasource=[^[:space:]]+ depName=$(gems_package_repo "$package")([[:space:]]|$)" "$pkgbuild" \
-    || fail "arch/${package}: pkgver line missing Renovate annotation for $(gems_package_repo "$package")"
-  bash -n "$pkgbuild" || fail "arch/${package}: PKGBUILD shell syntax error"
-  if grep -Eq 'TODO-compute' "$pkgbuild"; then
-    fail "arch/${package}: placeholder TODO-compute checksum"
-  fi
-  # Every sha256sums entry is a real digest, except SKIP for a detached
-  # signature source (.asc/.sig) whose package also pins validpgpkeys.
-  # SKIP on a tarball would silently disable source verification.
-  skip_count=0
-  while IFS= read -r sum; do
-    if [[ $sum == SKIP ]]; then
-      ((skip_count += 1))
-      grep -Eq '^validpgpkeys=' "$pkgbuild" \
-        && grep -Eq '\.(asc|sig)(::|['"'"'")])' "$pkgbuild" \
-        || fail "arch/${package}: SKIP checksum without a signature source and validpgpkeys"
-    elif [[ ! $sum =~ ^[0-9a-f]{64}$ ]]; then
-      fail "arch/${package}: malformed sha256sums entry '${sum}'"
-    fi
-  done < <(awk '/^sha256sums/ {in_sums=1} in_sums {print} in_sums && /\)/ {in_sums=0}' \
-      "$pkgbuild" | grep -Eo "'[^']+'" | tr -d "'")
-  # At most one SKIP per detached-signature source; a second SKIP can
-  # only be hiding an unverified tarball.
-  sig_count="$(grep -Ec '\.(asc|sig)(::|['"'"'")])' "$pkgbuild" || true)"
-  ((skip_count <= sig_count)) \
-    || fail "arch/${package}: ${skip_count} SKIP checksums but only ${sig_count} signature source(s)"
-  # CI builds only the arches ci/config.sh lists; each must be declared
-  # by the PKGBUILD itself (any = built once on x86_64).
-  pkg_arches="$(sed -n "s/^arch=(\(.*\))/\1/p" "$pkgbuild" | head -n1 | tr -d "'")"
-  # shellcheck disable=SC2086 # arch list is space-separated by design
-  for want in ${GEMS_ARCH_PKG_ARCHES[$package]:-x86_64 aarch64}; do
-    [[ " ${pkg_arches} " == *" ${want} "* ]] \
-      || fail "arch/${package}: ci/config.sh builds ${want} but PKGBUILD arch=(${pkg_arches})"
-  done
-  srcinfo="${GEMS_ROOT}/arch/${package}/.SRCINFO"
-  if [[ -f "$srcinfo" ]]; then
-    srcinfo_ver="$(sed -n 's/^[[:space:]]*pkgver = //p' "$srcinfo" | head -n1)"
-    [[ "$srcinfo_ver" == "$pkgver" ]] \
-      || fail "arch/${package}: .SRCINFO pkgver ${srcinfo_ver} does not match PKGBUILD ${pkgver}"
-    pkgrel="$(sed -n 's/^pkgrel=\([^[:space:]#]*\).*/\1/p' "$pkgbuild" | head -n1)"
-    srcinfo_rel="$(sed -n 's/^[[:space:]]*pkgrel = //p' "$srcinfo" | head -n1)"
-    [[ "$srcinfo_rel" == "$pkgrel" ]] \
-      || fail "arch/${package}: .SRCINFO pkgrel ${srcinfo_rel} does not match PKGBUILD ${pkgrel}"
-  fi
-done
 
-# Fristad core packages are released as CalVer (YYYY.MM, fast lane YYYY.MM.N)
-# through ci/bump-fristad.sh. The pre-CalVer v0.1.1 pin is tolerated until the
-# first CalVer tag exists; anything else off-format is an error.
-fristad_pin="$(gems_package_version fristad)"
-fristad_ver="${fristad_pin#v}"
-if [[ ! "$fristad_ver" =~ ^[0-9]{4}\.(0[1-9]|1[0-2])(\.[1-9][0-9]*)?$ ]]; then
-  [[ "$fristad_ver" == "0.1.1" ]] \
-    || fail "FRISTAD_VERSION ${fristad_pin} is not CalVer (YYYY.MM or YYYY.MM.N); use ci/bump-fristad.sh"
-  echo "validate: note: FRISTAD_VERSION ${fristad_pin} predates CalVer"
+# APT-only pivot guard: the Arch/pacman repo is removed (Arch packages move
+# to the Fristad GHCR layer; see arch/README.md). Nothing in the live
+# config, pins, or staged workflows may reintroduce Arch build/publish.
+if declare -p GEMS_ARCH_PACKAGES >/dev/null 2>&1; then
+  fail "ci/config.sh: GEMS_ARCH_PACKAGES is back; Gems is APT-only"
+fi
+if grep -Eq '^(FRISTAD|PARU|CHUNKAH|DISKTREE_BIN|QTENGINE|TZUPDATE|VKBASALT|LIB32_VKBASALT|XPADNEO_DKMS)_VERSION=' "${GEMS_ROOT}/sources.env"; then
+  fail "sources.env: Arch-only pin is back; Gems is APT-only"
+fi
+if [[ -f "${GEMS_ROOT}/.github/workflows-pending/ci.yml" ]] \
+  && grep -Eq 'build-arch|publish-arch|arch-fristad|pattern: .arch-' "${GEMS_ROOT}/.github/workflows-pending/ci.yml"; then
+  fail ".github/workflows-pending/ci.yml: Arch build/publish step is back; Gems is APT-only"
 fi
 
 bash "${GEMS_ROOT}/ci/selftest.sh" || fail "ci/selftest.sh failed"
