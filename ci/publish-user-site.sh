@@ -37,8 +37,8 @@ while IFS= read -r -d '' entry; do
   elif ((size > limit_warn)); then
     echo "publish-user-site: warning: $file is $((size / 1024 / 1024)) MiB, over GitHub's 50 MiB recommended file size" >&2
   fi
-done < <(find "$artifact_dir" -type f -printf '%s %p\0')
-echo "publish-user-site: artifact tree is $((total_bytes / 1024 / 1024)) MiB (Pages published-size limit is 1 GB)"
+done < <(find -L "$artifact_dir" -type f -printf '%s %p\0')
+echo "publish-user-site: artifact tree is $((total_bytes / 1024 / 1024)) MiB dereferenced (Pages published-size limit is 1 GB; upload-pages-artifact dereferences symlinks, so alias links do not shrink the published site)"
 if ((total_bytes > 900 * 1024 * 1024)); then
   echo "publish-user-site: warning: artifact tree is approaching the 1 GB Pages limit; channel/pool duplication or large packages need trimming" >&2
 fi

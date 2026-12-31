@@ -44,6 +44,10 @@ grep -q 'fetch --quiet --depth 1 origin' "${GEMS_ROOT}/arch/homebrew/PKGBUILD" \
   || fail "arch/homebrew/PKGBUILD: shallow-to-tag step missing (package exceeds GitHub's 100 MiB file limit)"
 grep -q 'limit_hard=' "${GEMS_ROOT}/ci/publish-user-site.sh" \
   || fail "ci/publish-user-site.sh: oversized-file preflight missing"
+grep -q 'pool/main/${hash}' "${GEMS_ROOT}/ci/publish.sh" \
+  || fail "ci/publish.sh: shared content-addressed pool missing (per-suite pools duplicate identical .debs)"
+grep -q 'ln -sfn "stable/' "${GEMS_ROOT}/ci/publish-arch.sh" \
+  || fail "ci/publish-arch.sh: alias must symlink into stable, not copy it"
 grep -q 'arch_dir="$public_dir"' "${GEMS_ROOT}/ci/publish-arch.sh" \
   || fail "ci/publish-arch.sh: public/arch normalization missing (ci.yml would publish to arch/arch/)"
 

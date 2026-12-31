@@ -275,7 +275,14 @@ gems_refresh_alias() {
     "${stable_x86}"/"${repo_name}".files "${stable_x86}"/"${repo_name}".files.tar.gz; do
     [[ -f "$f" || -L "$f" ]] && candidates+=("$f")
   done
-  ((${#candidates[@]})) && cp -a "${candidates[@]}" "${arch_dir}/"
+  # Symlink, don't copy: the alias duplicates all of stable (~40 MiB).
+  # Git stores the link, so the artifacts branch and every publish push
+  # shrink; upload-pages-artifact dereferences links when packing the
+  # Pages site, so /gems/arch/<file> still serves the exact stable bytes
+  # at the same URL. (Published Pages size is unchanged -- see README.)
+  for f in "${candidates[@]}"; do
+    ln -sfn "stable/${f##*/}" "${arch_dir}/${f##*/}"
+  done
   candidates=()
   for f in "${stable_arm}"/*"${pkg_ext}" \
     "${stable_arm}"/*"${pkg_ext}.sig" "${stable_arm}"/*"${pkg_ext}.asc" \
@@ -284,7 +291,9 @@ gems_refresh_alias() {
     "${stable_arm}"/"${repo_name}".files "${stable_arm}"/"${repo_name}".files.tar.gz; do
     [[ -f "$f" || -L "$f" ]] && candidates+=("$f")
   done
-  if ((${#candidates[@]})); then cp -a "${candidates[@]}" "${arch_dir}/aarch64/"; fi
+  for f in "${candidates[@]}"; do
+    ln -sfn "../stable/aarch64/${f##*/}" "${arch_dir}/aarch64/${f##*/}"
+  done
 }
 
 gems_write_index() {

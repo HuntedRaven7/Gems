@@ -20,3 +20,8 @@ override_dh_auto_install:
 # Go 1.26 emits .debug_addr, which Debian trixie's dwz cannot parse.
 override_dh_dwz:
 	:
+
+# Large binary, published x5 suites to the size-limited artifacts
+# branch: zstd level 19, identical to install (see packages/mise).
+override_dh_builddeb:
+	dh_builddeb -- -Zzstd -z19
