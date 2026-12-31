@@ -80,4 +80,19 @@ if GEMS_FRISTAD_ARCHIVE_URL="file://${tmp}/tag.tar.gz" bash "${scratch}/ci/bump-
   fail "downgrade accepted"
 fi
 
+# --- publish-user-site.sh size preflight ------------------------------------
+# A file over GitHub's 100 MiB limit must fail the publish by name before
+# any push is attempted; a normal tree passes the dry-run preflight.
+mkdir -p "${tmp}/site-ok" "${tmp}/site-big/arch"
+printf 'small\n' > "${tmp}/site-ok/index.html"
+GEMS_PUBLISH_DRY_RUN=1 bash "${here}/publish-user-site.sh" "${tmp}/site-ok" >/dev/null 2>&1 \
+  || fail "publish-user-site preflight rejected a small tree"
+truncate -s 101M "${tmp}/site-big/arch/homebrew-0-1-x86_64.pkg.tar.zst"
+if GEMS_PUBLISH_DRY_RUN=1 bash "${here}/publish-user-site.sh" "${tmp}/site-big" \
+    >"${tmp}/big.log" 2>&1; then
+  fail "publish-user-site preflight accepted a >100 MiB file"
+fi
+grep -q 'homebrew-0-1-x86_64.pkg.tar.zst is 101 MiB' "${tmp}/big.log" \
+  || fail "publish-user-site preflight did not name the oversized file"
+
 echo "selftest: ok"

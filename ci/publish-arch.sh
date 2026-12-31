@@ -51,7 +51,17 @@ else
   previous_public_dir="${3:-}"
 fi
 
-arch_dir="${public_dir}/arch"
+# Callers disagree on PUBLIC_DIR: publish-fristad.yml and promote.yml pass
+# the site root (public), ci.yml passes public/arch. Accept both instead
+# of silently publishing to arch/arch/... -- which is where the rejected
+# 154 MB homebrew file was headed, and would have left /gems/arch/stable
+# missing after a full CI publish.
+public_dir="${public_dir%/}"
+if [[ "$public_dir" == */arch || "$public_dir" == arch ]]; then
+  arch_dir="$public_dir"
+else
+  arch_dir="${public_dir}/arch"
+fi
 testing_x86="${arch_dir}/testing"
 testing_arm="${arch_dir}/testing/aarch64"
 stable_x86="${arch_dir}/stable"

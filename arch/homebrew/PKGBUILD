@@ -7,13 +7,13 @@
 
 pkgname=homebrew
 pkgver=7.0.22 # renovate: datasource=github-releases depName=Homebrew/brew
-pkgrel=1
+pkgrel=2
 pkgdesc='The Missing Package Manager for macOS (or Linux), prebuilt for bootc images'
 arch=('x86_64')
 url='https://github.com/Homebrew/brew'
 license=('BSD-2-Clause' 'Apache-2.0')
 depends=('curl' 'git' 'zstd')
-makedepends=('sudo')
+makedepends=('git' 'sudo')
 optdepends=('brew-proxy: dbus-activated proxy service for secure setup')
 provides=('brew' 'homebrew' 'linuxbrew')
 conflicts=('brew' 'brew-git' 'linuxbrew' 'linuxbrew-git')
@@ -50,7 +50,41 @@ build() {
 package() {
   cp -a brew-15d3e6968ee007cfda0ea4704f5f97198a0ff804/system_files/. \
     "${pkgdir}/"
-  tar --zstd -cf "${pkgdir}/usr/share/${pkgname}.tar.zst" \
+  # The installer fetches every branch and tag of Homebrew/brew, so the
+  # prefix carries the full git history and the package was 154 MB --
+  # over GitHub's 100 MB per-file limit for the gems-artifacts branch it
+  # is published to, which rejected the whole publish push. Pin the
+  # checked-out tree to the packaged release tag (the installer otherwise
+  # takes whatever the latest tag is at build time), then shallow the
+  # repository to that one tag: brew-update.timer still has a real git
+  # remote to fetch from, and the shallow tree compresses to ~10 MB.
+  local repo="home/linuxbrew/.linuxbrew/Homebrew"
+  if [[ -d "${repo}/.git" ]]; then
+    git -C "${repo}" fetch --quiet --depth 1 origin \
+      "refs/tags/${pkgver}:refs/tags/${pkgver}"
+    git -C "${repo}" checkout --quiet --force -B stable \
+      "refs/tags/${pkgver}"
+    # Every other ref (main, remote branches, other tags) keeps the full
+    # history reachable, so gc alone prunes nothing. Drop them all; the
+    # origin remote stays for brew update to fetch from.
+    local ref
+    while read -r ref; do
+      case "${ref}" in
+        refs/heads/stable|"refs/tags/${pkgver}") ;;
+        *) git -C "${repo}" update-ref -d "${ref}" ;;
+      esac
+    done < <(git -C "${repo}" for-each-ref --format='%(refname)')
+    git -C "${repo}" reflog expire --expire=now --all
+    git -C "${repo}" gc --quiet --prune=now
+  fi
+  # No other tap/cache git state belongs in the shipped prefix.
+  find home/linuxbrew/.linuxbrew -mindepth 2 -name .git \
+    ! -path "${repo}/.git" -prune -exec rm -rf {} +
+  rm -rf home/linuxbrew/.cache
+  # Level 19 for the inner tarball: the outer .pkg.tar.zst cannot
+  # recompress an already-compressed inner archive, so the inner level
+  # is the one that decides the published size.
+  ZSTD_CLEVEL=19 tar --zstd -cf "${pkgdir}/usr/share/${pkgname}.tar.zst" \
     "home/linuxbrew/.linuxbrew"
   install -Dm644 "${pkgname}/LICENSE.txt" "${pkgdir}/usr/share/licenses/${pkgname}/LICENSE"
 }

@@ -35,6 +35,18 @@ fastly_line="$(grep -n '^Server = https://fastly.mirror.pkgbuild.com' "$build_ar
 [[ -n $geo_line && -n $fastly_line && $geo_line -lt $fastly_line ]] \
   || fail "ci/build-arch.sh: geo mirror must precede fastly in the chroot mirrorlist"
 
+# Large-file publish guard: the artifacts branch is a git branch, so any
+# published file over GitHub's 100 MiB limit rejects the whole publish
+# push. homebrew shipped the installer's full git history at 154 MB and
+# did exactly that; it must keep shallowing to the packaged tag, and the
+# publish preflight must keep naming oversized files before pushing.
+grep -q 'fetch --quiet --depth 1 origin' "${GEMS_ROOT}/arch/homebrew/PKGBUILD" \
+  || fail "arch/homebrew/PKGBUILD: shallow-to-tag step missing (package exceeds GitHub's 100 MiB file limit)"
+grep -q 'limit_hard=' "${GEMS_ROOT}/ci/publish-user-site.sh" \
+  || fail "ci/publish-user-site.sh: oversized-file preflight missing"
+grep -q 'arch_dir="$public_dir"' "${GEMS_ROOT}/ci/publish-arch.sh" \
+  || fail "ci/publish-arch.sh: public/arch normalization missing (ci.yml would publish to arch/arch/)"
+
 gems_load_sources
 
 for package in "${GEMS_PACKAGES[@]}"; do

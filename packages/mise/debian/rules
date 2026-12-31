@@ -20,3 +20,10 @@ override_dh_auto_install:
 override_dh_auto_clean:
 	cargo clean || true
 	rm -rf debian/cargo_home
+
+# The mise binary is large enough that each suite's .deb is 62-69 MB at
+# the default zstd level, over GitHub's 50 MB recommended file size for
+# the gems-artifacts branch these publish to (x5 suites). Level 19 is
+# slower to build and identical to install.
+override_dh_builddeb:
+	dh_builddeb -- -Zzstd -z19
