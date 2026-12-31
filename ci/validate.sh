@@ -24,6 +24,17 @@ warn_exec() {
 }
 for script in "${GEMS_ROOT}"/ci/*.sh; do warn_exec "$script"; done
 
+# Chroot mirror regression guard: fastly-first stock mirrorlist serialised
+# CI downloads behind a slow edge. build-arch.sh must keep geo ahead of
+# fastly and ParallelDownloads on (see the mirror block there).
+build_arch="${GEMS_ROOT}/ci/build-arch.sh"
+grep -q 'ParallelDownloads = 10' "$build_arch" \
+  || fail "ci/build-arch.sh: ParallelDownloads fix missing"
+geo_line="$(grep -n '^Server = https://geo.mirror.pkgbuild.com' "$build_arch" | head -n1 | cut -d: -f1)"
+fastly_line="$(grep -n '^Server = https://fastly.mirror.pkgbuild.com' "$build_arch" | head -n1 | cut -d: -f1)"
+[[ -n $geo_line && -n $fastly_line && $geo_line -lt $fastly_line ]] \
+  || fail "ci/build-arch.sh: geo mirror must precede fastly in the chroot mirrorlist"
+
 gems_load_sources
 
 for package in "${GEMS_PACKAGES[@]}"; do

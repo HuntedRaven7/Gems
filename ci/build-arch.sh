@@ -113,6 +113,32 @@ if [[ $(uname -m) == x86_64 ]] && ! grep -Eq '^\[multilib\]' "$pacman_conf"; the
     printf '\n[multilib]\nInclude = /etc/pacman.d/mirrorlist\n' >> "$pacman_conf"
   fi
 fi
+# Mirror speed and failover. The stock archlinux image mirrorlist puts
+# fastly.mirror.pkgbuild.com first, and a slow Fastly edge then serialises
+# every chroot download (base-devel pacstrap, --syncdeps, namcap) behind it:
+# pacman only moves to the next Server when a download actually fails, not
+# when it is merely slow, unless the low-speed timeout fires. So on x86_64
+# pin a short ordered list with geo (nearest pkgbuild mirror) and rackspace
+# ahead of fastly, which stays as last-resort fallback. The nspawn shim
+# above copies this host mirrorlist into every chroot, and pacstrap reads
+# it on the host, so host and chroot agree. aarch64 keeps the Arch Linux
+# ARM mirrorlist untouched (different $arch/$repo layout, see shim note).
+if [[ $(uname -m) == x86_64 ]]; then
+  cat > /etc/pacman.d/mirrorlist <<'EOF'
+Server = https://geo.mirror.pkgbuild.com/$repo/os/$arch
+Server = https://mirror.rackspace.com/archlinux/$repo/os/$arch
+Server = https://fastly.mirror.pkgbuild.com/$repo/os/$arch
+EOF
+fi
+# ParallelDownloads for the many-package syncdeps transactions, and make
+# sure DisableDownloadTimeout is NOT set: pacman's low-speed timeout is
+# what abandons a crawling mirror and retries the file on the next Server
+# in the list. (No XferCommand retry wrapper: it would disable parallel
+# downloads, and mirror failover already retries per file.)
+sed -i -e '/^DisableDownloadTimeout/d' \
+  -e 's/^#\?ParallelDownloads.*/ParallelDownloads = 10/' "$pacman_conf"
+grep -Eq '^ParallelDownloads' "$pacman_conf" \
+  || sed -i '/^\[options\]/a ParallelDownloads = 10' "$pacman_conf"
 mkdir -p "$pacman_cache" "${tool_cache}/cargo" "${tool_cache}/go"
 if [[ ! -d "${chroot}/root" ]]; then
   # pacstrap copies the host keyring into the chroot, and keyring install
@@ -128,11 +154,29 @@ if [[ ! -d "${chroot}/root" ]]; then
   cp /etc/makepkg.conf "$makepkg_conf"
   printf '%s\n' "PKGEXT='.pkg.tar.zst'" >> "$makepkg_conf"
   mkdir -p "$chroot"
-  mkarchroot -C "$pacman_conf" -M "$makepkg_conf" -c "$pacman_cache" "${chroot}/root" base-devel
+  # pacstrap of base-devel is the biggest single download in the job; a
+  # transient mirror failure here should retry (next attempt re-syncs and
+  # fails over down the mirrorlist) instead of failing the whole matrix job.
+  attempt=1
+  until mkarchroot -C "$pacman_conf" -M "$makepkg_conf" -c "$pacman_cache" "${chroot}/root" base-devel; do
+    if ((attempt >= 3)); then
+      echo "build-arch: mkarchroot failed after ${attempt} attempts" >&2
+      exit 1
+    fi
+    attempt=$((attempt + 1))
+    echo "build-arch: mkarchroot failed, retrying (attempt ${attempt}/3)" >&2
+    rm -rf "${chroot}/root"
+    sleep $((attempt * 10))
+  done
 fi
 # A reused root chroot may predate the multilib fix; syncdeps runs pacman
 # inside the copy with the copy's /etc/pacman.conf, so keep root's current.
+# Same for the mirrorlist, so a cached/reused root does not keep a stale
+# fastly-first list.
 cp "$pacman_conf" "${chroot}/root/etc/pacman.conf"
+if [[ -f /etc/pacman.d/mirrorlist && -d "${chroot}/root/etc/pacman.d" ]]; then
+  cp /etc/pacman.d/mirrorlist "${chroot}/root/etc/pacman.d/mirrorlist"
+fi
 chown -R 1000:1000 "${tool_cache}/cargo" "${tool_cache}/go"
 
 # makechrootpkg runs as root here (no sudo), so it needs a named unprivileged
@@ -212,7 +256,7 @@ done
 # must fail the gate instead of leaving an empty/partial findings file that
 # namcap-check.sh would wave through.
 arch-nspawn -C "$pacman_conf" -M /etc/makepkg.conf -c "$pacman_cache" "$copy" \
-  bash -c 'pacman -Syu --noconfirm --needed namcap >/dev/null && cd /gems-namcap && namcap -m PKGBUILD *.pkg.tar.zst > findings.txt 2>&1'
+  bash -c 'ok=0; for i in 1 2 3; do if pacman -Syu --noconfirm --needed namcap >/dev/null; then ok=1; break; fi; sleep 10; done; ((ok)) && cd /gems-namcap && namcap -m PKGBUILD *.pkg.tar.zst > findings.txt 2>&1'
 bash "${root}/ci/namcap-check.sh" "${check_dir}/findings.txt"
 
 cp "${built[@]}" "$out"/
