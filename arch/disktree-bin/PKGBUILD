@@ -4,7 +4,7 @@
 # sources.env; lands in the testing channel first (see arch/README.md).
 # Maintainer: Douglas de Moura <douglasdemoura@users.noreply.github.com>
 pkgname=disktree-bin
-pkgver=0.11.0 # renovate: datasource=github-releases depName=tobi/disktree
+pkgver=1.6.0 # renovate: datasource=github-releases depName=tobi/disktree
 pkgrel=1
 pkgdesc="A treemap for finding and removing what fills your disk, for Omarchy. Rust + GPUI (prebuilt binary)"
 arch=('x86_64' 'aarch64')
