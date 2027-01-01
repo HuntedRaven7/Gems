@@ -2,7 +2,7 @@
 # Adapted for Gems from https://github.com/hecknt/arch-bootc-pkgs (pkgs/uupd/PKGBUILD).
 # Gems Maintainers <gems@users.noreply.github.com>
 pkgname=uupd
-pkgver=1.5.10 # renovate: datasource=github-releases depName=ublue-os/uupd
+pkgver=1.6.0 # renovate: datasource=github-releases depName=ublue-os/uupd
 pkgrel=1
 pkgdesc="Centralized update service/checker made for Universal Blue"
 arch=('x86_64' 'aarch64')
